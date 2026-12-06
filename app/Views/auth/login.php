@@ -1,14 +1,5 @@
-<?php use App\Core\Security; use App\Core\Env; $base = rtrim(Env::get('APP_URL',''), '/'); ?>
-<section class="auth-card">
-  <div class="brand large">Stay<span>Manager</span></div>
-  <p class="muted">Accommodation management, made simpler.</p>
-  <h1>Welcome back</h1>
-  <p class="muted">Sign in to manage your property.</p>
-  <form method="post" action="<?= Security::e($base) ?>/login" class="stack">
-    <input type="hidden" name="_csrf" value="<?= Security::csrfToken() ?>">
-    <label>Username or email<input name="identity" required autocomplete="username" autofocus></label>
-    <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
-    <button class="btn primary full" type="submit">Sign in</button>
-  </form>
-  <p class="muted center">First time setting up? <a href="<?= Security::e($base) ?>/register">Register your property</a></p>
-</section>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · <?= e(\App\Core\Env::get('APP_NAME','iManage')) ?></title><link rel="stylesheet" href="<?= url('assets/app.css') ?>"></head>
+<body class="auth-body"><div class="auth-wrap"><div class="auth-brand"><span class="brand-mark">i</span><span><?= e(\App\Core\Env::get('APP_NAME','iManage')) ?><small>PROPERTY MANAGER</small></span></div><div class="auth-card"><span class="eyebrow">WELCOME BACK</span><h1>Sign in to your workspace</h1><p class="muted">Manage rooms, guests, reservations and daily operations.</p>
+<?php if($msg=flash('error')): ?><div class="alert error"><?= e($msg) ?></div><?php endif; ?>
+<form method="post" action="<?= url('/login') ?>"><?= csrf_field() ?><label>Username or email<input name="login" required autocomplete="username" autofocus></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button class="btn primary full">Sign in</button></form>
+<div class="auth-bottom">First time here? <a href="<?= url('/register') ?>">Create your property account</a></div></div><p class="auth-foot">A calmer way to manage every stay.</p></div></body></html>

@@ -1,82 +1,62 @@
 <?php
 declare(strict_types=1);
 
-use App\Core\Env;
-use App\Core\Security;
+require dirname(__DIR__) . '/app/bootstrap.php';
+
+use App\Core\Router;
 use App\Controllers\AuthController;
-use App\Controllers\CategoryController;
-use App\Controllers\ExpenseController;
+use App\Controllers\DashboardController;
+use App\Controllers\RoomController;
+use App\Controllers\GuestController;
+use App\Controllers\ReservationController;
+use App\Controllers\OperationsController;
+use App\Controllers\SettingsController;
+use App\Controllers\UnitController;
+use App\Controllers\LocationController;
 
-require dirname(__DIR__) . '/app/Core/Env.php';
-Env::load(dirname(__DIR__) . '/.env');
+$router = new Router();
+$router->get('/', [DashboardController::class, 'index']);
+$router->get('/login', [AuthController::class, 'loginForm']);
+$router->post('/login', [AuthController::class, 'login']);
+$router->get('/register', [AuthController::class, 'registerForm']);
+$router->post('/register', [AuthController::class, 'register']);
+$router->post('/logout', [AuthController::class, 'logout']);
 
-date_default_timezone_set(Env::get('APP_TIMEZONE', 'Asia/Manila'));
-session_name(Env::get('SESSION_NAME', 'hotel_manager_session'));
-session_set_cookie_params([
-    'httponly' => true,
-    'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
-    'samesite' => 'Lax',
-]);
-session_start();
+$router->get('/rooms', [RoomController::class, 'index']);
+$router->get('/rooms/create', [RoomController::class, 'create']);
+$router->post('/rooms/store', [RoomController::class, 'store']);
+$router->get('/rooms/edit', [RoomController::class, 'edit']);
+$router->post('/rooms/update', [RoomController::class, 'update']);
+$router->post('/rooms/delete', [RoomController::class, 'delete']);
+$router->get('/room-types', [RoomController::class, 'types']);
+$router->get('/units', [UnitController::class, 'index']);
+$router->post('/units/store', [UnitController::class, 'store']);
+$router->get('/locations', [LocationController::class, 'index']);
+$router->post('/locations/building', [LocationController::class, 'storeBuilding']);
+$router->post('/locations/floor', [LocationController::class, 'storeFloor']);
+$router->post('/room-types/store', [RoomController::class, 'storeType']);
 
-spl_autoload_register(function (string $class): void {
-    $prefix = 'App\\';
-    if (!str_starts_with($class, $prefix)) return;
-    $relative = substr($class, strlen($prefix));
-    $file = dirname(__DIR__) . '/app/' . str_replace('\\', '/', $relative) . '.php';
-    if (is_file($file)) require $file;
-});
+$router->get('/guests', [GuestController::class, 'index']);
+$router->get('/guests/create', [GuestController::class, 'create']);
+$router->post('/guests/store', [GuestController::class, 'store']);
+$router->get('/guests/edit', [GuestController::class, 'edit']);
+$router->post('/guests/update', [GuestController::class, 'update']);
 
-$basePath = parse_url(Env::get('APP_URL', ''), PHP_URL_PATH) ?: '';
-$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/';
-if ($basePath !== '' && str_starts_with($path, $basePath)) {
-    $path = substr($path, strlen($basePath)) ?: '/';
-}
-$path = '/' . trim($path, '/');
-$method = $_SERVER['REQUEST_METHOD'];
+$router->get('/reservations', [ReservationController::class, 'index']);
+$router->get('/reservations/create', [ReservationController::class, 'create']);
+$router->post('/reservations/store', [ReservationController::class, 'store']);
+$router->post('/reservations/cancel', [ReservationController::class, 'cancel']);
+$router->post('/stays/check-in', [ReservationController::class, 'checkIn']);
+$router->post('/stays/check-out', [ReservationController::class, 'checkOut']);
 
-try {
-    switch ($path) {
-        case '/':
-        case '/login':
-            (new AuthController())->login();
-            break;
-        case '/register':
-            (new AuthController())->register();
-            break;
-        case '/logout':
-            if ($method !== 'POST') { http_response_code(405); exit('Method not allowed'); }
-            (new AuthController())->logout();
-            break;
-        case '/dashboard':
-            (new AuthController())->dashboard();
-            break;
-        case '/categories':
-            (new CategoryController())->index();
-            break;
-        case '/expenses':
-            (new ExpenseController())->index();
-            break;
-        case '/expenses/create':
-            (new ExpenseController())->create();
-            break;
-        case '/expenses/edit':
-            (new ExpenseController())->edit();
-            break;
-        case '/expenses/delete':
-            if ($method !== 'POST') { http_response_code(405); exit('Method not allowed'); }
-            (new ExpenseController())->delete();
-            break;
-        default:
-            http_response_code(404);
-            echo 'Page not found.';
-    }
-} catch (Throwable $e) {
-    error_log($e);
-    http_response_code(500);
-    if (Env::get('APP_DEBUG', 'false') === 'true') {
-        echo '<pre>' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . '</pre>';
-    } else {
-        echo 'Something went wrong. Please check the application log.';
-    }
-}
+$router->get('/housekeeping', [OperationsController::class, 'housekeeping']);
+$router->post('/housekeeping/store', [OperationsController::class, 'storeHousekeeping']);
+$router->post('/housekeeping/update', [OperationsController::class, 'updateHousekeeping']);
+$router->get('/maintenance', [OperationsController::class, 'maintenance']);
+$router->post('/maintenance/store', [OperationsController::class, 'storeMaintenance']);
+$router->post('/maintenance/update', [OperationsController::class, 'updateMaintenance']);
+
+$router->get('/settings', [SettingsController::class, 'index']);
+$router->post('/settings', [SettingsController::class, 'save']);
+
+$router->dispatch($_SERVER['REQUEST_METHOD'], parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));

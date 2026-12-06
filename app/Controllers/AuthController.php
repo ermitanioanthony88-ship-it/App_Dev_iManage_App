@@ -1,120 +1,52 @@
 <?php
-declare(strict_types=1);
-
 namespace App\Controllers;
-
 use App\Core\Controller;
 use App\Core\Database;
-use App\Core\Security;
-use App\Models\Registration;
 use App\Models\User;
-use PDOException;
-
-final class AuthController extends Controller
-{
-    public function login(): void
-    {
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Security::verifyCsrf();
-            $identity = $this->input('identity');
-            $password = (string)($_POST['password'] ?? '');
-            $user = (new User())->findForLogin($identity);
-
-            if ($user && $user['account_status'] === 'ACTIVE' && password_verify($password, $user['password_hash'])) {
-                session_regenerate_id(true);
-                $_SESSION['user_id'] = (int)$user['user_id'];
-                $_SESSION['property_id'] = (int)$user['property_id'];
-                $_SESSION['user_name'] = $user['first_name'] . ' ' . $user['last_name'];
-                $_SESSION['role'] = $user['role_name'];
-
-                $stmt = Database::connection()->prepare('UPDATE users SET last_login=NOW() WHERE user_id=?');
-                $stmt->execute([$user['user_id']]);
-                Security::redirect('/dashboard');
-            }
-            $this->flash('error', 'Invalid credentials or inactive account.');
+use App\Models\Property;
+use PDO;
+class AuthController extends Controller {
+    public function loginForm(): void { if(!empty($_SESSION['user'])) redirect('/'); $this->view('auth/login',[],false); }
+    public function login(): void {
+        $this->post();
+        $login=trim($_POST['login']??''); $password=$_POST['password']??'';
+        $user=(new User())->findByLogin($login);
+        if(!$user || !password_verify($password,$user['password_hash']) || $user['account_status']!=='ACTIVE') {
+            flash('error','Invalid credentials or inactive account.'); redirect('/login');
         }
-        $this->view('auth/login', ['title' => 'Sign in']);
+        session_regenerate_id(true);
+        $_SESSION['user']=['user_id'=>(int)$user['user_id'],'property_id'=>(int)$user['property_id'],'role'=>$user['role_name'],'name'=>$user['first_name'].' '.$user['last_name'],'property_name'=>$user['property_name']];
+        Database::connection()->prepare("UPDATE users SET last_login=NOW() WHERE user_id=?")->execute([$user['user_id']]);
+        redirect('/');
     }
-
-    public function register(): void
-    {
-        if ((new User())->adminExists()) {
-            http_response_code(403);
-            $this->view('auth/registration_closed', ['title' => 'Registration closed']);
-            return;
+    public function registerForm(): void {
+        if((new User())->count()>0) { flash('error','Initial registration is closed. Ask your administrator to create your account.'); redirect('/login'); }
+        $this->view('auth/register',[],false);
+    }
+    public function register(): void {
+        $this->post();
+        $userModel=new User();
+        if($userModel->count()>0) { flash('error','Initial registration is closed.'); redirect('/login'); }
+        $d=$_POST;
+        foreach(['property_name','first_name','last_name','username','email','password'] as $f) if(trim($d[$f]??'')==='') { flash('error','Please complete all required fields.'); redirect('/register'); }
+        if(!filter_var($d['email'],FILTER_VALIDATE_EMAIL) || strlen($d['password'])<10) { flash('error','Enter a valid email and a password with at least 10 characters.'); redirect('/register'); }
+        if(($d['password']??'')!==($d['password_confirmation']??'')) { flash('error','Passwords do not match.'); redirect('/register'); }
+        $db=Database::connection(); $db->beginTransaction();
+        try {
+            $userModel->roles();
+            $propertyId=(new Property())->create($d);
+            $roleId=(int)$db->query("SELECT role_id FROM roles WHERE role_name='ADMIN'")->fetchColumn();
+            $s=$db->prepare("INSERT INTO users(property_id,role_id,first_name,last_name,username,email,password_hash,phone) VALUES(?,?,?,?,?,?,?,?)");
+            $s->execute([$propertyId,$roleId,trim($d['first_name']),trim($d['last_name']),trim($d['username']),trim($d['email']),password_hash($d['password'],PASSWORD_DEFAULT),null]);
+            $userId=(int)$db->lastInsertId(); $db->commit();
+            session_regenerate_id(true);
+            $_SESSION['user']=['user_id'=>$userId,'property_id'=>$propertyId,'role'=>'ADMIN','name'=>trim($d['first_name'].' '.$d['last_name']),'property_name'=>$d['property_name']];
+            redirect('/');
+        } catch(\Throwable $e) {
+            if($db->inTransaction())$db->rollBack();
+            flash('error','Registration failed. Check that the username/email is not already used and that your database is imported.');
+            redirect('/register');
         }
-
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            Security::verifyCsrf();
-            $data = [
-                'property_name' => $this->input('property_name'),
-                'property_type' => $this->input('property_type', 'HOTEL'),
-                'property_email' => $this->input('property_email'),
-                'property_phone' => $this->input('property_phone'),
-                'address' => $this->input('address'),
-                'city' => $this->input('city'),
-                'province' => $this->input('province'),
-                'country' => $this->input('country', 'Philippines'),
-                'first_name' => $this->input('first_name'),
-                'last_name' => $this->input('last_name'),
-                'username' => $this->input('username'),
-                'email' => $this->input('email'),
-                'phone' => $this->input('phone'),
-                'password' => (string)($_POST['password'] ?? ''),
-            ];
-            $confirm = (string)($_POST['password_confirmation'] ?? '');
-            $errors = [];
-
-            foreach (['property_name','first_name','last_name','username'] as $field) {
-                if ($data[$field] === '') $errors[] = ucfirst(str_replace('_', ' ', $field)) . ' is required.';
-            }
-            if (strlen($data['username']) < 4) $errors[] = 'Username must be at least 4 characters.';
-            if ($data['email'] !== '' && !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'Enter a valid email address.';
-            if (strlen($data['password']) < 10) $errors[] = 'Password must be at least 10 characters.';
-            if ($data['password'] !== $confirm) $errors[] = 'Passwords do not match.';
-
-            if (!$errors) {
-                try {
-                    $userId = (new Registration())->createPropertyAndAdmin($data);
-                    session_regenerate_id(true);
-                    $_SESSION['user_id'] = $userId;
-                    $stmt = Database::connection()->prepare('SELECT property_id, first_name, last_name FROM users WHERE user_id=?');
-                    $stmt->execute([$userId]);
-                    $user = $stmt->fetch();
-                    $_SESSION['property_id'] = (int)$user['property_id'];
-                    $_SESSION['user_name'] = $user['first_name'] . ' ' . $user['last_name'];
-                    $_SESSION['role'] = 'ADMIN';
-                    Security::redirect('/dashboard');
-                } catch (PDOException $e) {
-                    error_log($e->getMessage());
-                    $errors[] = 'Username or email is already in use.';
-                } catch (\Throwable $e) {
-                    error_log($e->getMessage());
-                    $errors[] = $e->getMessage();
-                }
-            }
-            $this->view('auth/register', ['title' => 'Create account', 'errors' => $errors, 'old' => $_POST]);
-            return;
-        }
-
-        $this->view('auth/register', ['title' => 'Create account', 'errors' => [], 'old' => []]);
     }
-
-    public function logout(): void
-    {
-        Security::verifyCsrf();
-        $_SESSION = [];
-        if (ini_get('session.use_cookies')) {
-            $params = session_get_cookie_params();
-            setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
-        }
-        session_destroy();
-        Security::redirect('/login');
-    }
-
-    public function dashboard(): void
-    {
-        Security::requireAuth();
-        $this->view('dashboard/index', ['title' => 'Dashboard']);
-    }
+    public function logout(): void { $this->post(); $_SESSION=[]; session_regenerate_id(true); redirect('/login'); }
 }

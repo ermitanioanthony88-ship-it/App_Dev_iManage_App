@@ -1,50 +1,34 @@
-# Hotel Room Manager — Custom PHP MVC
+# iManage — Hotel Room Management System (Custom MVC)
 
-A starter application for MariaDB 10.4+/PHP 8.2 with:
-- Login and first-property registration
-- Property-scoped expense categories
-- Expense CRUD, search, date filters, and totals
-- PDO prepared statements, password hashing, CSRF tokens, session regeneration
-- `.env` configuration (no Composer dependency required)
+PHP 8.2 + MariaDB/MySQL + PDO. Designed against the uploaded `hotel_room_manager.sql` dump
+(MariaDB 10.4.32 / PHP 8.2.12).
 
-## Requirements
-- XAMPP with PHP 8.2+
-- MariaDB 10.4+ / MySQL 8+
-- PHP extensions: PDO and pdo_mysql
+## Install in XAMPP
+1. Copy this folder to `C:\xampp\htdocs\hotel-room-manager`.
+2. Import `database/hotel_room_manager.sql` into phpMyAdmin. The database should be named `hotel_room_manager`.
+3. Edit the included `.env` file (or copy `.env.example` to `.env` if missing) and set DB credentials and `APP_URL`.
+4. Enable `pdo_mysql` in `php.ini`; restart Apache.
+5. Visit `http://localhost/hotel-room-manager/public`.
+6. Choose **Create property account** for the first administrator. Registration creates the property and ADMIN account in one transaction.
+7. After setup, registration is disabled automatically; additional staff accounts should be created by an administrator (staff management is a recommended next module).
 
-## Installation
-1. Copy this folder into `C:\xampp\htdocs\hotel-room-manager-mvc`.
-2. Import your existing `hotel_room_manager.sql` dump using phpMyAdmin. Do not import a second database schema over it.
-3. In phpMyAdmin, select `hotel_room_manager` and import `database/migrations/001_expense_management.sql`.
-   This migration adds the expense tables and inserts the default roles only when missing.
-4. Copy `.env.example` to `.env` and update database credentials and `APP_URL`.
-   For the folder above, `APP_URL=http://localhost/hotel-room-manager-mvc/public`.
-5. Visit `http://localhost/hotel-room-manager-mvc/public/register`.
-6. Register your property and the first administrator account. Registration is intended for first-time setup. Once an administrator exists, disable public registration by setting `ALLOW_REGISTRATION=false` in `.env` (or add the setting; it defaults to false after an admin exists).
+## MVC structure
+- `app/Controllers` — request handling
+- `app/Models` — database access
+- `app/Views` — templates
+- `app/Core` — router, database, session, CSRF, environment and view helpers
+- `public` — front controller, CSS and JavaScript
+- `.env` — local secrets and configuration (never commit it)
 
-## Important database notes
-- This project expects the supplied schema's `properties`, `roles`, and `users` tables.
-- The uploaded dump is a phpMyAdmin export for MariaDB 10.4.32. The migration uses MariaDB-compatible SQL.
-- Expenses are not reservation `charges`. Expenses represent operating costs such as utilities, supplies, repairs, payroll, and other property costs.
-- Expense categories and expenses are scoped by `property_id`.
-- Category deletion is restricted when expenses use the category. Deactivate a category instead.
-- The first administrator is created transactionally with a new property. Existing roles are seeded by the migration.
-- For a production deployment, serve only the `public/` directory, enable HTTPS, set `APP_DEBUG=false`, use a least-privilege database user, and protect `.env` outside the web root.
+## Included pages
+Login/register, dashboard, rooms (CRUD), room types, guests (CRUD), reservations (create/list/cancel),
+check-in/check-out, housekeeping tasks, maintenance requests, and property settings.
 
-## Routes
-- `/login`
-- `/register`
-- `/logout` (POST)
-- `/dashboard`
-- `/categories`
-- `/expenses`
-- `/expenses/create`
-- `/expenses/edit?id=123`
-- `/expenses/delete` (POST)
-
-## MVC layout
-- `app/Controllers`: request handling
-- `app/Models`: database queries
-- `app/Views`: templates
-- `app/Core`: routing, database, environment, security
-- `public/index.php`: front controller
+## Notes
+- The project uses the exact table/column names in your dump.
+- It seeds standard roles if they are missing.
+- The first registration creates a property, then creates its ADMIN user with a hashed password.
+- Room availability checks consider pending/confirmed/checked-in reservations and availability blocks.
+  Always keep the validation inside a transaction when creating reservations.
+- This is a working foundation, not a complete production PMS. Before public deployment, configure HTTPS,
+  secure backups, mail delivery, rate limiting, stricter permission policies, and test all workflows.

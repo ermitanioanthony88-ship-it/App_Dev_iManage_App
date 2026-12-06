@@ -1,42 +1,4 @@
-<?php use App\Core\Security; use App\Core\Env; $base = rtrim(Env::get('APP_URL',''), '/'); $old = $old ?? []; ?>
-<section class="auth-card wide">
-  <div class="brand large">Stay<span>Manager</span></div>
-  <h1>Set up your property</h1>
-  <p class="muted">Create your property and its first administrator account.</p>
-  <?php foreach (($errors ?? []) as $error): ?><div class="alert error"><?= Security::e($error) ?></div><?php endforeach; ?>
-  <form method="post" action="<?= Security::e($base) ?>/register" class="stack">
-    <input type="hidden" name="_csrf" value="<?= Security::csrfToken() ?>">
-    <h3>Property details</h3>
-    <label>Property name *<input name="property_name" required value="<?= Security::e($old['property_name'] ?? '') ?>"></label>
-    <label>Property type *
-      <select name="property_type" required>
-        <?php foreach (['HOTEL'=>'Hotel','DORMITORY'=>'Dormitory','PENSION_HOUSE'=>'Pension house','BOARDING_HOUSE'=>'Boarding house','RENTAL_SPACE'=>'Rental space','OTHER'=>'Other'] as $key=>$label): ?>
-          <option value="<?= $key ?>" <?= (($old['property_type'] ?? 'HOTEL') === $key) ? 'selected' : '' ?>><?= $label ?></option>
-        <?php endforeach; ?>
-      </select>
-    </label>
-    <div class="form-grid">
-      <label>Property email<input type="email" name="property_email" value="<?= Security::e($old['property_email'] ?? '') ?>"></label>
-      <label>Property phone<input name="property_phone" value="<?= Security::e($old['property_phone'] ?? '') ?>"></label>
-      <label>City<input name="city" value="<?= Security::e($old['city'] ?? '') ?>"></label>
-      <label>Province<input name="province" value="<?= Security::e($old['province'] ?? '') ?>"></label>
-    </div>
-    <label>Street address<textarea name="address" rows="2"><?= Security::e($old['address'] ?? '') ?></textarea></label>
-    <label>Country<input name="country" value="<?= Security::e($old['country'] ?? 'Philippines') ?>"></label>
-    <hr>
-    <h3>Administrator account</h3>
-    <div class="form-grid">
-      <label>First name *<input name="first_name" required value="<?= Security::e($old['first_name'] ?? '') ?>"></label>
-      <label>Last name *<input name="last_name" required value="<?= Security::e($old['last_name'] ?? '') ?>"></label>
-      <label>Username *<input name="username" required minlength="4" autocomplete="username" value="<?= Security::e($old['username'] ?? '') ?>"></label>
-      <label>Email<input type="email" name="email" autocomplete="email" value="<?= Security::e($old['email'] ?? '') ?>"></label>
-    </div>
-    <label>Phone<input name="phone" value="<?= Security::e($old['phone'] ?? '') ?>"></label>
-    <div class="form-grid">
-      <label>Password *<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>
-      <label>Confirm password *<input type="password" name="password_confirmation" required minlength="10" autocomplete="new-password"></label>
-    </div>
-    <button class="btn primary full" type="submit">Create property and administrator</button>
-  </form>
-  <p class="muted center">Already registered? <a href="<?= Security::e($base) ?>/login">Sign in</a></p>
-</section>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create account · <?= e(\App\Core\Env::get('APP_NAME','iManage')) ?></title><link rel="stylesheet" href="<?= url('assets/app.css') ?>"></head>
+<body class="auth-body"><div class="auth-wrap wide"><div class="auth-brand"><span class="brand-mark">i</span><span><?= e(\App\Core\Env::get('APP_NAME','iManage')) ?><small>PROPERTY MANAGER</small></span></div><div class="auth-card"><span class="eyebrow">FIRST-TIME SETUP</span><h1>Create your property account</h1><p class="muted">This creates your property and the first administrator account.</p>
+<?php if($msg=flash('error')): ?><div class="alert error"><?= e($msg) ?></div><?php endif; ?>
+<form method="post" action="<?= url('/register') ?>"><?= csrf_field() ?><h3>Property information</h3><div class="form-grid"><label>Property name *<input name="property_name" required></label><label>Property type *<select name="property_type"><option value="HOTEL">Hotel</option><option value="DORMITORY">Dormitory</option><option value="PENSION_HOUSE">Pension house</option><option value="BOARDING_HOUSE">Boarding house</option><option value="RENTAL_SPACE">Rental space</option><option value="OTHER">Other</option></select></label><label>Email<input type="email" name="property_email"></label><label>Phone<input name="property_phone"></label><label>City<input name="city"></label><label>Province<input name="province"></label><label class="span-2">Address<input name="address"></label></div><h3>Administrator account</h3><div class="form-grid"><label>First name *<input name="first_name" required></label><label>Last name *<input name="last_name" required></label><label>Username *<input name="username" required></label><label>Administrator email *<input type="email" name="email" required></label><label>Password *<input type="password" name="password" minlength="10" required></label><label>Confirm password *<input type="password" name="password_confirmation" minlength="10" required></label></div><button class="btn primary full">Create property and administrator</button></form><div class="auth-bottom"><a href="<?= url('/login') ?>">Return to sign in</a></div></div></div></body></html>

@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 06, 2026 at 10:47 AM
+-- Generation Time: Dec 06, 2026 at 10:33 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -100,45 +100,6 @@ CREATE TABLE `charges` (
   `charged_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `created_by` bigint(20) UNSIGNED DEFAULT NULL
 ) ;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `expenses`
---
-
-CREATE TABLE `expenses` (
-  `expense_id` bigint(20) UNSIGNED NOT NULL,
-  `property_id` bigint(20) UNSIGNED NOT NULL,
-  `category_id` bigint(20) UNSIGNED NOT NULL,
-  `expense_title` varchar(150) NOT NULL,
-  `description` text DEFAULT NULL,
-  `amount` decimal(12,2) NOT NULL,
-  `expense_date` date NOT NULL,
-  `vendor` varchar(150) DEFAULT NULL,
-  `payment_method` enum('CASH','BANK_TRANSFER','CREDIT_CARD','DEBIT_CARD','GCASH','MAYA','OTHER') NOT NULL DEFAULT 'CASH',
-  `reference_number` varchar(100) DEFAULT NULL,
-  `expense_status` enum('RECORDED','VOID') NOT NULL DEFAULT 'RECORDED',
-  `created_by` bigint(20) UNSIGNED DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `expense_categories`
---
-
-CREATE TABLE `expense_categories` (
-  `category_id` bigint(20) UNSIGNED NOT NULL,
-  `property_id` bigint(20) UNSIGNED NOT NULL,
-  `category_name` varchar(100) NOT NULL,
-  `description` varchar(255) DEFAULT NULL,
-  `is_active` tinyint(1) NOT NULL DEFAULT 1,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -409,18 +370,6 @@ CREATE TABLE `roles` (
   `description` varchar(255) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
---
--- Dumping data for table `roles`
---
-
-INSERT INTO `roles` (`role_id`, `role_name`, `description`) VALUES
-(1, 'ADMIN', 'Full system access'),
-(2, 'MANAGER', 'Manages property operations'),
-(3, 'RECEPTIONIST', 'Handles reservations and guests'),
-(4, 'HOUSEKEEPING', 'Handles room cleaning and inspections'),
-(5, 'MAINTENANCE', 'Handles repairs and maintenance'),
-(6, 'ACCOUNTANT', 'Handles invoices and payments');
-
 -- --------------------------------------------------------
 
 --
@@ -564,24 +513,6 @@ ALTER TABLE `charges`
   ADD PRIMARY KEY (`charge_id`),
   ADD KEY `created_by` (`created_by`),
   ADD KEY `idx_charge_reservation` (`reservation_id`);
-
---
--- Indexes for table `expenses`
---
-ALTER TABLE `expenses`
-  ADD PRIMARY KEY (`expense_id`),
-  ADD KEY `idx_expenses_property_date` (`property_id`,`expense_date`),
-  ADD KEY `idx_expenses_category` (`category_id`),
-  ADD KEY `idx_expenses_status` (`property_id`,`expense_status`),
-  ADD KEY `fk_expenses_user` (`created_by`);
-
---
--- Indexes for table `expense_categories`
---
-ALTER TABLE `expense_categories`
-  ADD PRIMARY KEY (`category_id`),
-  ADD UNIQUE KEY `uq_expense_category_name` (`property_id`,`category_name`),
-  ADD KEY `idx_expense_category_active` (`property_id`,`is_active`);
 
 --
 -- Indexes for table `floors`
@@ -795,18 +726,6 @@ ALTER TABLE `charges`
   MODIFY `charge_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- AUTO_INCREMENT for table `expenses`
---
-ALTER TABLE `expenses`
-  MODIFY `expense_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT for table `expense_categories`
---
-ALTER TABLE `expense_categories`
-  MODIFY `category_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
-
---
 -- AUTO_INCREMENT for table `floors`
 --
 ALTER TABLE `floors`
@@ -888,7 +807,7 @@ ALTER TABLE `reservation_units`
 -- AUTO_INCREMENT for table `roles`
 --
 ALTER TABLE `roles`
-  MODIFY `role_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+  MODIFY `role_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT for table `rooms`
@@ -950,20 +869,6 @@ ALTER TABLE `buildings`
 ALTER TABLE `charges`
   ADD CONSTRAINT `charges_ibfk_1` FOREIGN KEY (`reservation_id`) REFERENCES `reservations` (`reservation_id`) ON DELETE CASCADE,
   ADD CONSTRAINT `charges_ibfk_2` FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL;
-
---
--- Constraints for table `expenses`
---
-ALTER TABLE `expenses`
-  ADD CONSTRAINT `fk_expenses_category` FOREIGN KEY (`category_id`) REFERENCES `expense_categories` (`category_id`),
-  ADD CONSTRAINT `fk_expenses_property` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`) ON DELETE CASCADE,
-  ADD CONSTRAINT `fk_expenses_user` FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL;
-
---
--- Constraints for table `expense_categories`
---
-ALTER TABLE `expense_categories`
-  ADD CONSTRAINT `fk_expense_category_property` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `floors`
