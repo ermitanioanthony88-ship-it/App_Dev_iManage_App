@@ -10,7 +10,7 @@ final class Database {
         if (self::$connection) return self::$connection;
         $host = Env::get('DB_HOST', '127.0.0.1');
         $port = Env::get('DB_PORT', '3306');
-        $name = Env::get('DB_NAME', 'hotel_room_manager');
+        $name = Env::get('DB_NAME', 'app_dev_imanage_app');
         $charset = Env::get('DB_CHARSET', 'utf8mb4');
         $dsn = "mysql:host={$host};port={$port};dbname={$name};charset={$charset}";
         self::$connection = new PDO($dsn, (string)Env::get('DB_USER', 'root'), (string)Env::get('DB_PASS', ''), [

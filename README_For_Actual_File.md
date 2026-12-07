@@ -8,7 +8,7 @@ PHP 8.2 + MariaDB/MySQL + PDO. Designed against the uploaded `hotel_room_manager
 2. Import `database/hotel_room_manager.sql` into phpMyAdmin. The database should be named `hotel_room_manager`.
 3. Edit the included `.env` file (or copy `.env.example` to `.env` if missing) and set DB credentials and `APP_URL`.
 4. Enable `pdo_mysql` in `php.ini`; restart Apache.
-5. Visit `http://localhost/hotel-room-manager/public`.
+5. Visit `http://localhost/App_Dev_iManage_App/public`.
 6. Choose **Create property account** for the first administrator. Registration creates the property and ADMIN account in one transaction.
 7. After setup, registration is disabled automatically; additional staff accounts should be created by an administrator (staff management is a recommended next module).
 
