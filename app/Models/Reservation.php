@@ -12,9 +12,11 @@ class Reservation extends Model {
         $this->db->beginTransaction();
         try {
             // Lock the rentable unit row first so simultaneous booking attempts serialize.
-            $unitLock=$this->db->prepare("SELECT ru.unit_id FROM rentable_units ru JOIN rooms rm ON rm.room_id=ru.room_id WHERE ru.unit_id=? AND rm.property_id=? FOR UPDATE");
+            $unitLock=$this->db->prepare("SELECT ru.unit_id,ru.unit_status,rm.room_status FROM rentable_units ru JOIN rooms rm ON rm.room_id=ru.room_id WHERE ru.unit_id=? AND rm.property_id=? FOR UPDATE");
             $unitLock->execute([$d['unit_id'],$d['property_id']]);
-            if (!$unitLock->fetch()) throw new \RuntimeException('The selected unit does not belong to this property.');
+            $unit=$unitLock->fetch();
+            if (!$unit) throw new \RuntimeException('The selected unit does not belong to this property.');
+            if (in_array($unit['unit_status'],['MAINTENANCE','INACTIVE'],true) || in_array($unit['room_status'],['MAINTENANCE','INACTIVE'],true)) throw new \RuntimeException('The selected unit or room is not bookable.');
             $check=$this->db->prepare("SELECT COUNT(*) FROM reservation_units ru JOIN reservations r ON r.reservation_id=ru.reservation_id WHERE ru.unit_id=? AND r.reservation_status IN ('PENDING','CONFIRMED','CHECKED_IN') AND r.check_in_date < ? AND r.check_out_date > ?");
             $check->execute([$d['unit_id'],$d['check_out_date'],$d['check_in_date']]);
             $block=$this->db->prepare("SELECT COUNT(*) FROM availability_blocks WHERE unit_id=? AND start_date < ? AND end_date > ?");
@@ -44,6 +46,8 @@ class Reservation extends Model {
                 $this->db->prepare("UPDATE reservations SET reservation_status='CHECKED_OUT' WHERE reservation_id=?")->execute([$id]);
                 $this->db->prepare("UPDATE stays SET actual_check_out=NOW(),stay_status='CHECKED_OUT',checked_out_by=? WHERE reservation_id=? AND stay_status='CHECKED_IN'")->execute([$user,$id]);
                 $this->db->prepare("UPDATE rentable_units SET unit_status='AVAILABLE' WHERE unit_id IN (SELECT unit_id FROM reservation_units WHERE reservation_id=?)")->execute([$id]);
+            } else {
+                throw new \RuntimeException('The reservation is not in a state that supports this stay transition.');
             }
             $this->db->commit();
         } catch(\Throwable $e){if($this->db->inTransaction())$this->db->rollBack();throw $e;}

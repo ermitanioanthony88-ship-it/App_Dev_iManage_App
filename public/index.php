@@ -13,6 +13,7 @@ use App\Controllers\OperationsController;
 use App\Controllers\SettingsController;
 use App\Controllers\UnitController;
 use App\Controllers\LocationController;
+use App\Controllers\ApiController;
 
 $router = new Router();
 $router->get('/', [DashboardController::class, 'index']);
@@ -58,5 +59,67 @@ $router->post('/maintenance/update', [OperationsController::class, 'updateMainte
 
 $router->get('/settings', [SettingsController::class, 'index']);
 $router->post('/settings', [SettingsController::class, 'save']);
+
+$router->post('/api/auth/login', [ApiController::class, 'login']);
+$router->post('/api/auth/register', [ApiController::class, 'register']);
+$router->get('/api/auth/me', [ApiController::class, 'me']);
+$router->post('/api/auth/logout', [ApiController::class, 'logout']);
+$router->get('/api/dashboard', [ApiController::class, 'dashboard']);
+$router->get('/api/locations', [ApiController::class, 'locations']);
+$router->get('/api/staff', [ApiController::class, 'staff']);
+
+$router->get('/api/rooms', [ApiController::class, 'rooms']);
+$router->post('/api/rooms', [ApiController::class, 'createRoom']);
+$router->get('/api/rooms/{id}', [ApiController::class, 'room']);
+$router->put('/api/rooms/{id}', [ApiController::class, 'updateRoom']);
+$router->patch('/api/rooms/{id}', [ApiController::class, 'updateRoom']);
+$router->delete('/api/rooms/{id}', [ApiController::class, 'deleteRoom']);
+$router->get('/api/room-types', [ApiController::class, 'roomTypes']);
+$router->post('/api/room-types', [ApiController::class, 'createRoomType']);
+$router->get('/api/room-types/{id}', [ApiController::class, 'roomType']);
+$router->put('/api/room-types/{id}', [ApiController::class, 'updateRoomType']);
+$router->patch('/api/room-types/{id}', [ApiController::class, 'updateRoomType']);
+$router->delete('/api/room-types/{id}', [ApiController::class, 'deleteRoomType']);
+$router->get('/api/units', [ApiController::class, 'units']);
+$router->post('/api/units', [ApiController::class, 'createUnit']);
+$router->get('/api/units/{id}', [ApiController::class, 'unit']);
+$router->put('/api/units/{id}', [ApiController::class, 'updateUnit']);
+$router->patch('/api/units/{id}', [ApiController::class, 'updateUnit']);
+$router->delete('/api/units/{id}', [ApiController::class, 'deleteUnit']);
+$router->get('/api/availability', [ApiController::class, 'availability']);
+
+$router->get('/api/guests', [ApiController::class, 'guests']);
+$router->post('/api/guests', [ApiController::class, 'createGuest']);
+$router->get('/api/guests/{id}', [ApiController::class, 'guest']);
+$router->put('/api/guests/{id}', [ApiController::class, 'updateGuest']);
+$router->patch('/api/guests/{id}', [ApiController::class, 'updateGuest']);
+$router->delete('/api/guests/{id}', [ApiController::class, 'deleteGuest']);
+
+$router->get('/api/reservations', [ApiController::class, 'reservations']);
+$router->post('/api/reservations', [ApiController::class, 'createReservation']);
+$router->get('/api/reservations/{id}', [ApiController::class, 'reservation']);
+$router->put('/api/reservations/{id}', [ApiController::class, 'updateReservation']);
+$router->patch('/api/reservations/{id}', [ApiController::class, 'updateReservation']);
+$router->delete('/api/reservations/{id}', [ApiController::class, 'cancelReservation']);
+$router->post('/api/reservations/{id}/cancel', [ApiController::class, 'cancelReservation']);
+$router->post('/api/reservations/{id}/check-in', [ApiController::class, 'checkIn']);
+$router->post('/api/reservations/{id}/check-out', [ApiController::class, 'checkOut']);
+
+$router->get('/api/housekeeping', [ApiController::class, 'housekeeping']);
+$router->post('/api/housekeeping', [ApiController::class, 'createHousekeeping']);
+$router->get('/api/housekeeping/{id}', [ApiController::class, 'housekeepingTask']);
+$router->put('/api/housekeeping/{id}', [ApiController::class, 'updateHousekeeping']);
+$router->patch('/api/housekeeping/{id}', [ApiController::class, 'updateHousekeeping']);
+$router->delete('/api/housekeeping/{id}', [ApiController::class, 'deleteHousekeeping']);
+$router->get('/api/maintenance', [ApiController::class, 'maintenance']);
+$router->post('/api/maintenance', [ApiController::class, 'createMaintenance']);
+$router->get('/api/maintenance/{id}', [ApiController::class, 'maintenanceRequest']);
+$router->put('/api/maintenance/{id}', [ApiController::class, 'updateMaintenance']);
+$router->patch('/api/maintenance/{id}', [ApiController::class, 'updateMaintenance']);
+$router->delete('/api/maintenance/{id}', [ApiController::class, 'deleteMaintenance']);
+
+$router->get('/api/settings', [ApiController::class, 'settings']);
+$router->put('/api/settings', [ApiController::class, 'updateSettings']);
+$router->patch('/api/settings', [ApiController::class, 'updateSettings']);
 
 $router->dispatch($_SERVER['REQUEST_METHOD'], parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
