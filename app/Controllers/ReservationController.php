@@ -4,7 +4,7 @@ use App\Core\Controller;
 use App\Models\Reservation;
 class ReservationController extends Controller {
     public function index(): void { $u=$this->requireAuth();$reservations=(new Reservation())->all($u['property_id']);$this->view('reservations/index',compact('reservations')); }
-    public function create(): void { $u=$this->requireAuth();$m=new Reservation();$guests=$m->guests();$units=$m->units($u['property_id']);$this->view('reservations/form',compact('guests','units')); }
+    public function create(): void { $u=$this->requireAuth();$m=new Reservation();$guests=$m->guests($u['property_id']);$units=$m->units($u['property_id']);$this->view('reservations/form',compact('guests','units')); }
     public function store(): void {
         $u=$this->requireAuth();$this->post();
         try {

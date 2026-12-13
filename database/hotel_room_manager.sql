@@ -122,6 +122,7 @@ CREATE TABLE `floors` (
 
 CREATE TABLE `guests` (
   `guest_id` bigint(20) UNSIGNED NOT NULL,
+  `property_id` bigint(20) UNSIGNED NOT NULL,
   `first_name` varchar(100) NOT NULL,
   `middle_name` varchar(100) DEFAULT NULL,
   `last_name` varchar(100) NOT NULL,
@@ -540,6 +541,7 @@ ALTER TABLE `floors`
 --
 ALTER TABLE `guests`
   ADD PRIMARY KEY (`guest_id`),
+  ADD KEY `idx_guest_property` (`property_id`),
   ADD KEY `idx_guest_name` (`last_name`,`first_name`),
   ADD KEY `idx_guest_email` (`email`),
   ADD KEY `idx_guest_phone` (`phone`);
@@ -958,6 +960,12 @@ ALTER TABLE `reservations`
   ADD CONSTRAINT `reservations_ibfk_1` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`),
   ADD CONSTRAINT `reservations_ibfk_2` FOREIGN KEY (`guest_id`) REFERENCES `guests` (`guest_id`),
   ADD CONSTRAINT `reservations_ibfk_3` FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL;
+
+--
+-- Constraints for table `guests`
+--
+ALTER TABLE `guests`
+  ADD CONSTRAINT `guests_ibfk_1` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `reservation_guests`

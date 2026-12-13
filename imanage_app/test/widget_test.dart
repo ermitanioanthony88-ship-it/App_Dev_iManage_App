@@ -1,30 +1,58 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:imanage_app/main.dart';
+import 'package:imanage_app/screens/login_screen.dart';
+import 'package:imanage_app/screens/register_screen.dart';
+import 'package:imanage_app/services/api_service.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('login form validates required credentials', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          apiService: ApiService(),
+          onLoginSuccess: () {},
+          onCreateAccount: () {},
+        ),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.text('Sign in'));
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Enter your username or email.'), findsOneWidget);
+    expect(find.text('Enter your password.'), findsOneWidget);
+  });
+
+  testWidgets('login offers property registration', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          apiService: ApiService(),
+          onLoginSuccess: () {},
+          onCreateAccount: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('PROPERTY MANAGER'), findsOneWidget);
+    expect(find.text('Register your property'), findsOneWidget);
+  });
+
+  testWidgets('registration presents property and administrator setup', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RegisterScreen(
+          apiService: ApiService(),
+          onRegistrationSuccess: () {},
+          onBackToLogin: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('Property information'), findsOneWidget);
+    expect(find.text('Administrator account'), findsOneWidget);
+    expect(find.text('Create property and administrator'), findsOneWidget);
   });
 }

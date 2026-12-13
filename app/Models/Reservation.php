@@ -4,7 +4,9 @@ class Reservation extends Model {
     public function all(int $property): array {
         $s=$this->db->prepare("SELECT r.*,g.first_name,g.last_name FROM reservations r JOIN guests g ON g.guest_id=r.guest_id WHERE r.property_id=? ORDER BY r.created_at DESC LIMIT 300");$s->execute([$property]);return $s->fetchAll();
     }
-    public function guests(): array { return $this->db->query("SELECT guest_id,first_name,last_name FROM guests ORDER BY last_name,first_name")->fetchAll(); }
+    public function guests(int $propertyId): array {
+        $s=$this->db->prepare("SELECT guest_id,first_name,last_name FROM guests WHERE property_id=? ORDER BY last_name,first_name");$s->execute([$propertyId]);return $s->fetchAll();
+    }
     public function units(int $property): array {
         $s=$this->db->prepare("SELECT u.unit_id,u.unit_code,u.unit_name,r.room_number,rt.type_name FROM rentable_units u JOIN rooms r ON r.room_id=u.room_id JOIN room_types rt ON rt.room_type_id=r.room_type_id WHERE r.property_id=? AND u.unit_status NOT IN ('MAINTENANCE','INACTIVE') ORDER BY r.room_number,u.unit_code");$s->execute([$property]);return $s->fetchAll();
     }
@@ -17,6 +19,9 @@ class Reservation extends Model {
             $unit=$unitLock->fetch();
             if (!$unit) throw new \RuntimeException('The selected unit does not belong to this property.');
             if (in_array($unit['unit_status'],['MAINTENANCE','INACTIVE'],true) || in_array($unit['room_status'],['MAINTENANCE','INACTIVE'],true)) throw new \RuntimeException('The selected unit or room is not bookable.');
+            $guestCheck=$this->db->prepare("SELECT 1 FROM guests WHERE guest_id=? AND property_id=?");
+            $guestCheck->execute([$d['guest_id'],$d['property_id']]);
+            if (!$guestCheck->fetchColumn()) throw new \RuntimeException('The selected guest does not belong to this property.');
             $check=$this->db->prepare("SELECT COUNT(*) FROM reservation_units ru JOIN reservations r ON r.reservation_id=ru.reservation_id WHERE ru.unit_id=? AND r.reservation_status IN ('PENDING','CONFIRMED','CHECKED_IN') AND r.check_in_date < ? AND r.check_out_date > ?");
             $check->execute([$d['unit_id'],$d['check_out_date'],$d['check_in_date']]);
             $block=$this->db->prepare("SELECT COUNT(*) FROM availability_blocks WHERE unit_id=? AND start_date < ? AND end_date > ?");

@@ -66,6 +66,16 @@ $router->get('/api/auth/me', [ApiController::class, 'me']);
 $router->post('/api/auth/logout', [ApiController::class, 'logout']);
 $router->get('/api/dashboard', [ApiController::class, 'dashboard']);
 $router->get('/api/locations', [ApiController::class, 'locations']);
+$router->get('/api/buildings', [ApiController::class, 'buildings']);
+$router->post('/api/buildings', [ApiController::class, 'createBuilding']);
+$router->get('/api/buildings/{id}', [ApiController::class, 'building']);
+$router->put('/api/buildings/{id}', [ApiController::class, 'updateBuilding']);
+$router->delete('/api/buildings/{id}', [ApiController::class, 'deleteBuilding']);
+$router->get('/api/floors', [ApiController::class, 'floors']);
+$router->post('/api/floors', [ApiController::class, 'createFloor']);
+$router->get('/api/floors/{id}', [ApiController::class, 'floor']);
+$router->put('/api/floors/{id}', [ApiController::class, 'updateFloor']);
+$router->delete('/api/floors/{id}', [ApiController::class, 'deleteFloor']);
 $router->get('/api/staff', [ApiController::class, 'staff']);
 
 $router->get('/api/rooms', [ApiController::class, 'rooms']);

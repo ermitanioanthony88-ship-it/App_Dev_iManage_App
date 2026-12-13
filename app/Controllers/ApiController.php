@@ -205,6 +205,13 @@ final class ApiController extends Controller
         return (bool) $stmt->fetchColumn();
     }
 
+    private function guestExists(int $guestId, int $propertyId): bool
+    {
+        $stmt = $this->db()->prepare('SELECT 1 FROM guests WHERE guest_id=? AND property_id=?');
+        $stmt->execute([$guestId, $propertyId]);
+        return (bool) $stmt->fetchColumn();
+    }
+
     private function staffExists(?int $staffId, int $propertyId): bool
     {
         if ($staffId === null) {
@@ -233,9 +240,6 @@ final class ApiController extends Controller
 
     public function register(array $params = []): never
     {
-        if ((new User())->count() > 0) {
-            throw new ApiException(403, 'registration_closed', 'Initial registration is closed. Ask your administrator to create an account.');
-        }
         $input = $this->input();
         foreach (['property_name', 'first_name', 'last_name', 'username', 'email', 'password'] as $field) {
             $this->requiredString($input, $field, $field === 'password' ? 255 : 150);
@@ -250,6 +254,11 @@ final class ApiController extends Controller
         $input['country'] = $input['country'] ?? 'Philippines';
         $input['currency'] = $input['currency'] ?? 'PHP';
         $db = $this->db();
+        $duplicate = $db->prepare('SELECT 1 FROM users WHERE username=? OR email=? LIMIT 1');
+        $duplicate->execute([trim($input['username']), trim($input['email'])]);
+        if ($duplicate->fetchColumn()) {
+            throw new ApiException(409, 'account_exists', 'That username or email is already registered.');
+        }
         (new User())->roles();
         $db->beginTransaction();
         try {
@@ -305,7 +314,8 @@ final class ApiController extends Controller
         $stmt = $db->prepare("SELECT COUNT(*) FROM reservations WHERE property_id=? AND reservation_status IN ('PENDING','CONFIRMED')");
         $stmt->execute([$user['property_id']]);
         $bookings = (int) $stmt->fetchColumn();
-        $stmt = $db->query('SELECT COUNT(*) FROM guests');
+        $stmt = $db->prepare('SELECT COUNT(*) FROM guests WHERE property_id=?');
+        $stmt->execute([$user['property_id']]);
         $guestCount = (int) $stmt->fetchColumn();
         $stmt = $db->prepare("SELECT COALESCE(SUM(py.amount),0) FROM payments py
             JOIN invoices i ON i.invoice_id=py.invoice_id
@@ -336,6 +346,175 @@ final class ApiController extends Controller
             WHERE b.property_id=? ORDER BY b.building_name,f.floor_number');
         $stmt->execute([$user['property_id']]);
         JsonResponse::success($stmt->fetchAll());
+    }
+
+    public function buildings(array $params = []): never
+    {
+        $user = $this->propertyUser();
+        [$page, $perPage, $offset] = $this->page();
+        $stmt = $this->db()->prepare('SELECT COUNT(*) FROM buildings WHERE property_id=?');
+        $stmt->execute([$user['property_id']]);
+        $total = (int) $stmt->fetchColumn();
+        $stmt = $this->db()->prepare('SELECT * FROM buildings WHERE property_id=? ORDER BY building_name LIMIT ? OFFSET ?');
+        $stmt->bindValue(1, (int) $user['property_id'], PDO::PARAM_INT);
+        $stmt->bindValue(2, $perPage, PDO::PARAM_INT);
+        $stmt->bindValue(3, $offset, PDO::PARAM_INT);
+        $stmt->execute();
+        $this->listResult($stmt->fetchAll(), $total, $page, $perPage);
+    }
+
+    public function createBuilding(array $params = []): never
+    {
+        $user = $this->propertyUser();
+        $input = $this->input();
+        $stmt = $this->db()->prepare('INSERT INTO buildings(property_id,building_name,description) VALUES(?,?,?)');
+        $stmt->execute([
+            $user['property_id'],
+            $this->requiredString($input, 'building_name', 100),
+            $this->nullableString($input['description'] ?? null),
+        ]);
+        JsonResponse::success(['building_id' => (int) $this->db()->lastInsertId()], 'Building created.', null, 201);
+    }
+
+    public function building(array $params): never
+    {
+        $user = $this->propertyUser();
+        $building = $this->propertyRecord(
+            'buildings',
+            'building_id',
+            $this->id($params, 'id'),
+            (int) $user['property_id'],
+        );
+        if (!$building) {
+            throw new ApiException(404, 'not_found', 'Building not found.');
+        }
+        JsonResponse::success($building);
+    }
+
+    public function updateBuilding(array $params): never
+    {
+        $user = $this->propertyUser();
+        $id = $this->id($params, 'id');
+        $old = $this->propertyRecord('buildings', 'building_id', $id, (int) $user['property_id']);
+        if (!$old) {
+            throw new ApiException(404, 'not_found', 'Building not found.');
+        }
+        $input = $this->input();
+        $stmt = $this->db()->prepare('UPDATE buildings SET building_name=?,description=? WHERE building_id=? AND property_id=?');
+        $stmt->execute([
+            $this->requiredString($input + ['building_name' => $old['building_name']], 'building_name', 100),
+            $this->nullableString($input['description'] ?? $old['description']),
+            $id,
+            $user['property_id'],
+        ]);
+        JsonResponse::success(['building_id' => $id], 'Building updated.');
+    }
+
+    public function deleteBuilding(array $params): never
+    {
+        $user = $this->propertyUser();
+        $id = $this->id($params, 'id');
+        if (!$this->propertyRecord('buildings', 'building_id', $id, (int) $user['property_id'])) {
+            throw new ApiException(404, 'not_found', 'Building not found.');
+        }
+        $stmt = $this->db()->prepare('SELECT 1 FROM floors WHERE building_id=? UNION SELECT 1 FROM rooms WHERE building_id=? LIMIT 1');
+        $stmt->execute([$id, $id]);
+        if ($stmt->fetchColumn()) {
+            throw new ApiException(409, 'conflict', 'Building cannot be deleted while it contains floors or rooms.');
+        }
+        $this->db()->prepare('DELETE FROM buildings WHERE building_id=? AND property_id=?')->execute([$id, $user['property_id']]);
+        JsonResponse::success(null, 'Building deleted.');
+    }
+
+    public function floors(array $params = []): never
+    {
+        $user = $this->propertyUser();
+        [$page, $perPage, $offset] = $this->page();
+        $stmt = $this->db()->prepare('SELECT COUNT(*) FROM floors f JOIN buildings b ON b.building_id=f.building_id WHERE b.property_id=?');
+        $stmt->execute([$user['property_id']]);
+        $total = (int) $stmt->fetchColumn();
+        $stmt = $this->db()->prepare('SELECT f.*,b.building_name FROM floors f JOIN buildings b ON b.building_id=f.building_id
+            WHERE b.property_id=? ORDER BY b.building_name,f.floor_number LIMIT ? OFFSET ?');
+        $stmt->bindValue(1, (int) $user['property_id'], PDO::PARAM_INT);
+        $stmt->bindValue(2, $perPage, PDO::PARAM_INT);
+        $stmt->bindValue(3, $offset, PDO::PARAM_INT);
+        $stmt->execute();
+        $this->listResult($stmt->fetchAll(), $total, $page, $perPage);
+    }
+
+    public function createFloor(array $params = []): never
+    {
+        $user = $this->propertyUser();
+        $input = $this->input();
+        $buildingId = $this->integer($input, 'building_id', 1);
+        if (!$this->propertyRecord('buildings', 'building_id', $buildingId, (int) $user['property_id'])) {
+            throw new ApiException(422, 'validation_error', 'building_id does not belong to this property.');
+        }
+        $stmt = $this->db()->prepare('INSERT INTO floors(building_id,floor_name,floor_number) VALUES(?,?,?)');
+        $stmt->execute([
+            $buildingId,
+            $this->requiredString($input, 'floor_name', 50),
+            $this->integer($input, 'floor_number', 0),
+        ]);
+        JsonResponse::success(['floor_id' => (int) $this->db()->lastInsertId()], 'Floor created.', null, 201);
+    }
+
+    public function floor(array $params): never
+    {
+        $user = $this->propertyUser();
+        $stmt = $this->db()->prepare('SELECT f.* FROM floors f JOIN buildings b ON b.building_id=f.building_id
+            WHERE f.floor_id=? AND b.property_id=?');
+        $stmt->execute([$this->id($params, 'id'), $user['property_id']]);
+        $floor = $stmt->fetch();
+        if (!$floor) {
+            throw new ApiException(404, 'not_found', 'Floor not found.');
+        }
+        JsonResponse::success($floor);
+    }
+
+    public function updateFloor(array $params): never
+    {
+        $user = $this->propertyUser();
+        $id = $this->id($params, 'id');
+        $stmt = $this->db()->prepare('SELECT f.* FROM floors f JOIN buildings b ON b.building_id=f.building_id
+            WHERE f.floor_id=? AND b.property_id=?');
+        $stmt->execute([$id, $user['property_id']]);
+        $old = $stmt->fetch();
+        if (!$old) {
+            throw new ApiException(404, 'not_found', 'Floor not found.');
+        }
+        $input = $this->input();
+        $buildingId = $this->integer($input, 'building_id', 1, (int) $old['building_id']);
+        if (!$this->propertyRecord('buildings', 'building_id', $buildingId, (int) $user['property_id'])) {
+            throw new ApiException(422, 'validation_error', 'building_id does not belong to this property.');
+        }
+        $stmt = $this->db()->prepare('UPDATE floors SET building_id=?,floor_name=?,floor_number=? WHERE floor_id=?');
+        $stmt->execute([
+            $buildingId,
+            $this->requiredString($input + ['floor_name' => $old['floor_name']], 'floor_name', 50),
+            $this->integer($input, 'floor_number', 0, (int) $old['floor_number']),
+            $id,
+        ]);
+        JsonResponse::success(['floor_id' => $id], 'Floor updated.');
+    }
+
+    public function deleteFloor(array $params): never
+    {
+        $user = $this->propertyUser();
+        $id = $this->id($params, 'id');
+        $stmt = $this->db()->prepare('SELECT f.floor_id FROM floors f JOIN buildings b ON b.building_id=f.building_id
+            WHERE f.floor_id=? AND b.property_id=?');
+        $stmt->execute([$id, $user['property_id']]);
+        if (!$stmt->fetchColumn()) {
+            throw new ApiException(404, 'not_found', 'Floor not found.');
+        }
+        $stmt = $this->db()->prepare('SELECT 1 FROM rooms WHERE floor_id=?');
+        $stmt->execute([$id]);
+        if ($stmt->fetchColumn()) {
+            throw new ApiException(409, 'conflict', 'Floor cannot be deleted while rooms are assigned to it.');
+        }
+        $this->db()->prepare('DELETE FROM floors WHERE floor_id=?')->execute([$id]);
+        JsonResponse::success(null, 'Floor deleted.');
     }
 
     public function staff(array $params = []): never
@@ -412,10 +591,11 @@ final class ApiController extends Controller
             }
         }
         if ($data['floor_id'] !== null) {
-            $stmt = $this->db()->prepare('SELECT 1 FROM floors f JOIN buildings b ON b.building_id=f.building_id WHERE f.floor_id=? AND b.property_id=?');
+            $stmt = $this->db()->prepare('SELECT f.building_id FROM floors f JOIN buildings b ON b.building_id=f.building_id WHERE f.floor_id=? AND b.property_id=?');
             $stmt->execute([$data['floor_id'], $propertyId]);
-            if (!$stmt->fetchColumn()) {
-                throw new ApiException(422, 'validation_error', 'floor_id does not belong to this property.');
+            $floorBuildingId = $stmt->fetchColumn();
+            if ($floorBuildingId === false || $data['building_id'] === null || (int) $floorBuildingId !== $data['building_id']) {
+                throw new ApiException(422, 'validation_error', 'floor_id must belong to the selected building and property.');
             }
         }
         return $data;
@@ -496,8 +676,12 @@ final class ApiController extends Controller
         $capacity = $this->integer($input, 'default_capacity', 1, 1);
         $rate = $this->amount($input, 'base_rate');
         $duration = $this->enum($input, 'rate_duration', ['HOURLY','DAILY','WEEKLY','MONTHLY','YEARLY'], 'DAILY');
-        $stmt = $this->db()->prepare('INSERT INTO room_types(property_id,type_name,description,default_capacity,base_rate,rate_duration) VALUES(?,?,?,?,?,?)');
-        $stmt->execute([$user['property_id'], $name, $description, $capacity, $rate, $duration]);
+        $isActive = $this->integer($input, 'is_active', 0, 1);
+        if (!in_array($isActive, [0, 1], true)) {
+            throw new ApiException(422, 'validation_error', 'is_active must be 0 or 1.');
+        }
+        $stmt = $this->db()->prepare('INSERT INTO room_types(property_id,type_name,description,default_capacity,base_rate,rate_duration,is_active) VALUES(?,?,?,?,?,?,?)');
+        $stmt->execute([$user['property_id'], $name, $description, $capacity, $rate, $duration, $isActive]);
         JsonResponse::success(['room_type_id' => (int) $this->db()->lastInsertId()], 'Room type created.', null, 201);
     }
 
@@ -566,13 +750,14 @@ final class ApiController extends Controller
         if (!$this->roomExists($roomId, (int) $user['property_id'])) {
             throw new ApiException(422, 'validation_error', 'room_id does not belong to this property.');
         }
-        $stmt = $this->db()->prepare('INSERT INTO rentable_units(room_id,unit_code,unit_name,unit_type,capacity) VALUES(?,?,?,?,?)');
+        $stmt = $this->db()->prepare('INSERT INTO rentable_units(room_id,unit_code,unit_name,unit_type,capacity,unit_status) VALUES(?,?,?,?,?,?)');
         $stmt->execute([
             $roomId,
             $this->requiredString($input, 'unit_code', 50),
             $this->nullableString($input['unit_name'] ?? null, 100),
             $this->enum($input, 'unit_type', ['ENTIRE_ROOM','BED','PRIVATE_SPACE','OTHER'], 'ENTIRE_ROOM'),
             $this->integer($input, 'capacity', 1, 1),
+            $this->enum($input, 'unit_status', ['AVAILABLE','OCCUPIED','RESERVED','MAINTENANCE','INACTIVE'], 'AVAILABLE'),
         ]);
         JsonResponse::success(['unit_id' => (int) $this->db()->lastInsertId()], 'Rentable unit created.', null, 201);
     }
@@ -638,11 +823,15 @@ final class ApiController extends Controller
 
     public function guests(array $params = []): never
     {
-        $this->propertyUser();
+        $user = $this->propertyUser();
         [$page, $perPage, $offset] = $this->page();
         $search = trim((string) ($_GET['search'] ?? ''));
-        $where = $search === '' ? '' : ' WHERE first_name LIKE ? OR last_name LIKE ? OR email LIKE ? OR phone LIKE ?';
-        $args = $search === '' ? [] : array_fill(0, 4, '%' . $search . '%');
+        $where = ' WHERE property_id=?';
+        $args = [(int) $user['property_id']];
+        if ($search !== '') {
+            $where .= ' AND (first_name LIKE ? OR last_name LIKE ? OR email LIKE ? OR phone LIKE ?)';
+            array_push($args, ...array_fill(0, 4, '%' . $search . '%'));
+        }
         $stmt = $this->db()->prepare('SELECT COUNT(*) FROM guests' . $where);
         $stmt->execute($args);
         $total = (int) $stmt->fetchColumn();
@@ -689,19 +878,19 @@ final class ApiController extends Controller
 
     public function createGuest(array $params = []): never
     {
-        $this->propertyUser();
+        $user = $this->propertyUser();
         $data = $this->guestPayload($this->input());
-        $stmt = $this->db()->prepare('INSERT INTO guests(first_name,middle_name,last_name,email,phone,address,identification_type,identification_number,date_of_birth,emergency_contact_name,emergency_contact_phone,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)');
-        $stmt->execute(array_values($data));
+        $stmt = $this->db()->prepare('INSERT INTO guests(property_id,first_name,middle_name,last_name,email,phone,address,identification_type,identification_number,date_of_birth,emergency_contact_name,emergency_contact_phone,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $stmt->execute([(int) $user['property_id'], ...array_values($data)]);
         JsonResponse::success(['guest_id' => (int) $this->db()->lastInsertId()], 'Guest created.', null, 201);
     }
 
     public function guest(array $params): never
     {
-        $this->propertyUser();
+        $user = $this->propertyUser();
         $id = $this->id($params, 'id');
-        $stmt = $this->db()->prepare('SELECT * FROM guests WHERE guest_id=?');
-        $stmt->execute([$id]);
+        $stmt = $this->db()->prepare('SELECT * FROM guests WHERE guest_id=? AND property_id=?');
+        $stmt->execute([$id, $user['property_id']]);
         $guest = $stmt->fetch();
         if (!$guest) {
             throw new ApiException(404, 'not_found', 'Guest not found.');
@@ -711,26 +900,26 @@ final class ApiController extends Controller
 
     public function updateGuest(array $params): never
     {
-        $this->propertyUser();
+        $user = $this->propertyUser();
         $id = $this->id($params, 'id');
-        $stmt = $this->db()->prepare('SELECT * FROM guests WHERE guest_id=?');
-        $stmt->execute([$id]);
+        $stmt = $this->db()->prepare('SELECT * FROM guests WHERE guest_id=? AND property_id=?');
+        $stmt->execute([$id, $user['property_id']]);
         $old = $stmt->fetch();
         if (!$old) {
             throw new ApiException(404, 'not_found', 'Guest not found.');
         }
         $data = $this->guestPayload($this->input(), $old);
-        $stmt = $this->db()->prepare('UPDATE guests SET first_name=?,middle_name=?,last_name=?,email=?,phone=?,address=?,identification_type=?,identification_number=?,date_of_birth=?,emergency_contact_name=?,emergency_contact_phone=?,notes=? WHERE guest_id=?');
-        $stmt->execute([...array_values($data), $id]);
+        $stmt = $this->db()->prepare('UPDATE guests SET first_name=?,middle_name=?,last_name=?,email=?,phone=?,address=?,identification_type=?,identification_number=?,date_of_birth=?,emergency_contact_name=?,emergency_contact_phone=?,notes=? WHERE guest_id=? AND property_id=?');
+        $stmt->execute([...array_values($data), $id, $user['property_id']]);
         JsonResponse::success(['guest_id' => $id], 'Guest updated.');
     }
 
     public function deleteGuest(array $params): never
     {
-        $this->propertyUser();
+        $user = $this->propertyUser();
         $id = $this->id($params, 'id');
-        $stmt = $this->db()->prepare('SELECT 1 FROM guests WHERE guest_id=?');
-        $stmt->execute([$id]);
+        $stmt = $this->db()->prepare('SELECT 1 FROM guests WHERE guest_id=? AND property_id=?');
+        $stmt->execute([$id, $user['property_id']]);
         if (!$stmt->fetchColumn()) {
             throw new ApiException(404, 'not_found', 'Guest not found.');
         }
@@ -739,7 +928,7 @@ final class ApiController extends Controller
         if ($stmt->fetchColumn()) {
             throw new ApiException(409, 'conflict', 'Guest cannot be deleted while reservation or stay records refer to them.');
         }
-        $this->db()->prepare('DELETE FROM guests WHERE guest_id=?')->execute([$id]);
+        $this->db()->prepare('DELETE FROM guests WHERE guest_id=? AND property_id=?')->execute([$id, $user['property_id']]);
         JsonResponse::success(null, 'Guest deleted.');
     }
 
@@ -833,10 +1022,8 @@ final class ApiController extends Controller
     private function reservationInputs(array $input, array $old, int $propertyId): array
     {
         $guestId = $this->integer($input, 'guest_id', 1, isset($old['guest_id']) ? (int) $old['guest_id'] : null);
-        $stmt = $this->db()->prepare('SELECT 1 FROM guests WHERE guest_id=?');
-        $stmt->execute([$guestId]);
-        if (!$stmt->fetchColumn()) {
-            throw new ApiException(422, 'validation_error', 'guest_id does not identify an existing guest.');
+        if (!$this->guestExists($guestId, $propertyId)) {
+            throw new ApiException(422, 'validation_error', 'guest_id does not identify a guest at this property.');
         }
         $unitId = $this->integer($input, 'unit_id', 1, (int) ($old['unit_id'] ?? 0));
         $stmt = $this->db()->prepare('SELECT u.unit_id,COALESCE(u.capacity,r.capacity,1) AS unit_capacity,u.unit_status,r.capacity AS room_capacity,r.room_status,rt.base_rate,rt.rate_duration
@@ -1031,7 +1218,9 @@ final class ApiController extends Controller
         if (!$this->roomExists($roomId, $propertyId)) {
             throw new ApiException(422, 'validation_error', 'room_id does not belong to this property.');
         }
-        $assignedTo = isset($input['assigned_to']) ? $this->integer($input, 'assigned_to', 1) : (isset($old['assigned_to']) ? (int) $old['assigned_to'] : null);
+        $assignedTo = array_key_exists('assigned_to', $input)
+            ? ($input['assigned_to'] === null || $input['assigned_to'] === '' ? null : $this->integer($input, 'assigned_to', 1))
+            : (isset($old['assigned_to']) ? (int) $old['assigned_to'] : null);
         if (!$this->staffExists($assignedTo, $propertyId)) {
             throw new ApiException(422, 'validation_error', 'assigned_to must be an active user at this property.');
         }
@@ -1138,7 +1327,9 @@ final class ApiController extends Controller
         if (!$this->roomExists($roomId, $propertyId)) {
             throw new ApiException(422, 'validation_error', 'room_id does not belong to this property.');
         }
-        $assignedTo = isset($input['assigned_to']) ? $this->integer($input, 'assigned_to', 1) : (isset($old['assigned_to']) ? (int) $old['assigned_to'] : null);
+        $assignedTo = array_key_exists('assigned_to', $input)
+            ? ($input['assigned_to'] === null || $input['assigned_to'] === '' ? null : $this->integer($input, 'assigned_to', 1))
+            : (isset($old['assigned_to']) ? (int) $old['assigned_to'] : null);
         if (!$this->staffExists($assignedTo, $propertyId)) {
             throw new ApiException(422, 'validation_error', 'assigned_to must be an active user at this property.');
         }
