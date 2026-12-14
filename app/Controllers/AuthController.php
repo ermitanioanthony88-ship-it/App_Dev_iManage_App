@@ -20,13 +20,11 @@ class AuthController extends Controller {
         redirect('/');
     }
     public function registerForm(): void {
-        if((new User())->count()>0) { flash('error','Initial registration is closed. Ask your administrator to create your account.'); redirect('/login'); }
         $this->view('auth/register',[],false);
     }
     public function register(): void {
         $this->post();
         $userModel=new User();
-        if($userModel->count()>0) { flash('error','Initial registration is closed.'); redirect('/login'); }
         $d=$_POST;
         foreach(['property_name','first_name','last_name','username','email','password'] as $f) if(trim($d[$f]??'')==='') { flash('error','Please complete all required fields.'); redirect('/register'); }
         if(!filter_var($d['email'],FILTER_VALIDATE_EMAIL) || strlen($d['password'])<10) { flash('error','Enter a valid email and a password with at least 10 characters.'); redirect('/register'); }
