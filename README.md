@@ -32,12 +32,16 @@ Paginated list responses put `page`, `per_page`, `total`, and `pages` in `meta` 
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/api/auth/login` | Sign in with `login` (username or email) and `password`; returns token and user |
-| POST | `/api/auth/register` | First administrator/property setup only; accepts account and property fields |
+| POST | `/api/auth/register` | Register a new property and its Admin account |
 | GET | `/api/auth/me` | Current user and property |
 | POST | `/api/auth/logout` | Revoke the current bearer token |
 | GET | `/api/dashboard` | Room counts, bookings, guests, monthly revenue, recent reservations |
 | GET | `/api/locations` | Buildings and floors for room forms |
-| GET | `/api/staff` | Active property staff for task assignment |
+| GET, POST | `/api/buildings` | List or create buildings |
+| GET, PUT, DELETE | `/api/buildings/{id}` | Read, update, or delete a building |
+| GET, POST | `/api/floors` | List or create floors |
+| GET, PUT, DELETE | `/api/floors/{id}` | Read, update, or delete a floor |
+| GET | `/api/staff` | Active MAINTENANCE-role staff for task assignment (ADMIN only) |
 | GET, POST | `/api/rooms` | List or create rooms |
 | GET, PUT, PATCH, DELETE | `/api/rooms/{id}` | Read, replace/update, or delete a room |
 | GET, POST | `/api/room-types` | List or create room types |
@@ -61,11 +65,26 @@ Paginated list responses put `page`, `per_page`, `total`, and `pages` in `meta` 
 
 List endpoints accept `page` and `per_page`; reservation lists also accept `status`, `from`, and `to`, while housekeeping and maintenance lists accept `status`. Create/update bodies use the database field names (for example `room_type_id`, `check_in_date`, `check_out_date`, `unit_id`, and `number_of_adults`). Reservation creation uses a single rentable `unit_id`, and the server checks overlapping reservations and availability blocks transactionally.
 
-Guests are global in the current schema (there is no `property_id` on `guests`), so guest list/detail operations follow the existing web application's global guest visibility. Resource operations for rooms, reservations, tasks, maintenance, and settings are scoped to the authenticated user's property.
+Every registration creates a separate property and an ADMIN account. Resource and guest records are scoped to the authenticated user's property. The mobile app stores one active bearer token, so only one account is signed in on the app at a time; signing out clears that session.
+
+### Roles and permissions
+
+The application now uses only two roles:
+
+- **ADMIN** — full access to the property's management features, staff/task assignment, reservations, guests, settings and financial information exposed by the application.
+- **MAINTENANCE** — read-only room information plus access to housekeeping and maintenance work assigned to that account. A MAINTENANCE user can update the status of assigned work (and housekeeping work notes), but cannot create, assign, delete, or edit unrelated records.
+
+Authorization is enforced by the PHP API through `roles`, `permissions`, and `role_permissions`. Flutter navigation only reflects these restrictions; the server remains authoritative. The web interface also restricts MAINTENANCE users to rooms (read-only), assigned housekeeping tasks and assigned maintenance requests.
+
+When migrating existing accounts, MANAGER, RECEPTIONIST and ACCOUNTANT become ADMIN; HOUSEKEEPING and MAINTENANCE become MAINTENANCE. Existing user accounts and passwords are retained. Tasks assigned to former office roles are unassigned so an administrator can assign them to a maintenance account.
 
 ### Database setup
 
-The full `database/hotel_room_manager.sql` dump includes the `api_tokens` table. For databases that have already imported the dump, apply `database/migrations/002_api_tokens.sql` once before using the API.
+The full `database/hotel_room_manager.sql` dump includes the `api_tokens` table and property-scoped guests. Existing databases should apply `database/migrations/002_api_tokens.sql` if they do not have API tokens, then `database/migrations/003_property_scoped_guests.sql` once. The guest migration separates guests attached to reservations in different properties and remaps those reservation links. Unlinked guest records in a multi-property database remain unassigned and should be reviewed before use.
+
+After the schema is up to date, back up the database and run `database/migrations/004_two_role_permissions.sql` once. This migration consolidates the existing role assignments and seeds the new role permissions. Do not skip it: API authorization requires the `role_permissions` records created by this migration.
+
+The Flutter app uses this PHP API and database; configure the server URL in `imanage_app/lib/config/api_config.dart` for the development machine or device network.
 
 ### Example
 
