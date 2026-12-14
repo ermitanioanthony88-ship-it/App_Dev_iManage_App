@@ -9,6 +9,8 @@ class DashboardData {
     required this.guests,
     required this.revenueThisMonth,
     required this.recentReservations,
+    required this.assignedHousekeepingTasks,
+    required this.assignedMaintenanceRequests,
   });
 
   final int totalRooms;
@@ -20,6 +22,8 @@ class DashboardData {
   final int guests;
   final double revenueThisMonth;
   final List<RecentReservation> recentReservations;
+  final int assignedHousekeepingTasks;
+  final int assignedMaintenanceRequests;
 
   factory DashboardData.fromJson(Map<String, dynamic> json) {
     final rooms = _asMap(json['rooms']);
@@ -40,6 +44,8 @@ class DashboardData {
                 .map(RecentReservation.fromJson)
                 .toList()
           : const [],
+      assignedHousekeepingTasks: _asInt(json['assigned_housekeeping_tasks']),
+      assignedMaintenanceRequests: _asInt(json['assigned_maintenance_requests']),
     );
   }
 

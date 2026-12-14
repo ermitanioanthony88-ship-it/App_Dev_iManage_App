@@ -3,6 +3,6 @@ class ApiConfig {
 
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2/hotel-room-manager/public',
+    defaultValue: 'http://192.168.20.103/hotel-room-manager/public',
   );
 }

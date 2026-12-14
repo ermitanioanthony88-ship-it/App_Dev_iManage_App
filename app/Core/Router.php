@@ -38,7 +38,15 @@ final class Router {
                 return;
             }
             [$class, $action] = $handler;
-            (new $class())->$action($params);
+            $controller = new $class();
+
+            if ($class === \App\Controllers\ApiController::class) {
+                $controller->authorizeAction($action);
+            } else {
+                $this->authorizeWebRequest($method, $path);
+            }
+
+            $controller->$action($params);
         } catch (ApiException $e) {
             if ($apiRequest) {
                 JsonResponse::error($e->status, $e->errorCode, $e->getMessage());
@@ -57,6 +65,34 @@ final class Router {
             }
             error_log($e->getMessage());
             JsonResponse::error(500, 'internal_error', 'The request could not be completed.');
+        }
+    }
+
+
+    private function authorizeWebRequest(string $method, string $path): void
+    {
+        if (empty($_SESSION['user'])) {
+            return; // Controllers retain responsibility for redirecting to login.
+        }
+        $role = strtoupper((string) ($_SESSION['user']['role'] ?? ''));
+        if ($role === 'ADMIN') {
+            return;
+        }
+        if ($role !== 'MAINTENANCE') {
+            http_response_code(403);
+            exit('Access denied.');
+        }
+        if ($method === 'GET' && $path === '/') {
+            redirect('/maintenance');
+        }
+
+        $allowed = [
+            'GET' => ['/rooms', '/housekeeping', '/maintenance'],
+            'POST' => ['/housekeeping/update', '/maintenance/update'],
+        ];
+        if (!in_array($path, $allowed[$method] ?? [], true)) {
+            http_response_code(403);
+            exit('Access denied. This page or action is restricted to administrators.');
         }
     }
 }
