@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" fill="none">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#c5d5d0"/>
+      <stop offset=".52" stop-color="#e7d8c6"/>
+      <stop offset="1" stop-color="#ad9d8c"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#a58668"/>
+      <stop offset="1" stop-color="#634f40"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#b8d7dc"/>
+      <stop offset=".58" stop-color="#d5ddcf"/>
+      <stop offset="1" stop-color="#8ba79b"/>
+    </linearGradient>
+    <linearGradient id="linen" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f6f0e5"/>
+      <stop offset=".55" stop-color="#d9e1d8"/>
+      <stop offset="1" stop-color="#b2c4bd"/>
+    </linearGradient>
+    <linearGradient id="coverlet" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#79968b"/>
+      <stop offset="1" stop-color="#45665f"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h1600v720H0z"/>
+  <path fill="#f3e7d5" d="M0 0h1600v44H0z" opacity=".34"/>
+  <path fill="#806b58" d="M0 694h1600v306H0z"/>
+  <path fill="url(#floor)" d="M0 720h1600v280H0z"/>
+  <path stroke="#d0b596" stroke-width="8" d="M0 765h1600M0 855h1600M0 945h1600" opacity=".3"/>
+  <path stroke="#4d4036" stroke-width="3" d="m160 720 160 280m210-280 85 280m300-280 20 280m335-280-50 280m340-280-120 280" opacity=".18"/>
+  <rect x="115" y="106" width="510" height="438" rx="8" fill="#806d5d" opacity=".42"/>
+  <rect x="133" y="123" width="474" height="402" rx="3" fill="#eee8dd"/>
+  <rect x="151" y="141" width="438" height="366" fill="url(#glass)"/>
+  <path fill="#dbe4d9" d="M151 347c83-63 153-24 220-61 85-47 139-22 218-67v288H151z" opacity=".78"/>
+  <path fill="#819a83" d="M151 408c92-65 154-50 231-24 71 24 126-40 207-37v160H151z"/>
+  <path fill="#647d6c" d="M151 454c75-39 130-40 204-16 71 23 141-17 234-10v79H151z"/>
+  <path stroke="#eee8dd" stroke-width="16" d="M370 141v366M151 324h438"/>
+  <path fill="#e1ceb5" d="M98 103h43v457H98zm508 0h42v457h-42z" opacity=".92"/>
+  <path fill="#a88c72" d="M92 102h10v462H92zm552 0h10v462h-10z"/>
+  <path fill="#6d795e" d="M57 580c-5-72 7-125 33-165 24 46 35 99 32 165zm29-3c-3-88 11-147 47-192 16 58 16 121 1 190zm25 5c7-62 30-111 69-147 1 57-13 107-44 150zm-59-2c-33-45-48-93-45-146 41 35 67 83 77 145z"/>
+  <path fill="#7e624b" d="M74 564h92l-11 138H85z"/>
+  <path fill="#a98261" d="M67 562h106v18H67z"/>
+  <rect x="738" y="288" width="652" height="298" rx="20" fill="#6e5341"/>
+  <path fill="#8d7059" d="M754 305h620v263H754z"/>
+  <path fill="#f0e5d5" d="M708 563h754v305H708z"/>
+  <path fill="url(#linen)" d="M681 541h811v295c0 26-21 47-47 47H728c-26 0-47-21-47-47z"/>
+  <path fill="#fff9ee" d="M714 545h332v146H714z"/>
+  <path fill="#e8e2d5" d="M1058 545h404v143h-404z"/>
+  <path fill="#d6e0d8" d="M681 691h811v147c0 26-21 47-47 47H728c-26 0-47-21-47-47z"/>
+  <path fill="url(#coverlet)" d="M1026 682h466v156c0 26-21 47-47 47h-385c-21 0-34-18-34-39z"/>
+  <path stroke="#b5c6bc" stroke-width="9" d="M1090 706v160m90-160v160m89-160v160m89-160v160" opacity=".65"/>
+  <path fill="#634d3d" d="M743 861h28v101h-28zm671 0h28v101h-28z"/>
+  <rect x="1325" y="501" width="203" height="210" rx="9" fill="#775b45"/>
+  <path fill="#9b7958" d="M1311 491h231v28h-231zm18 214h202v14h-202z"/>
+  <path fill="#e2c99e" d="M1377 360h126l-17 119h-92z"/>
+  <path fill="#b49468" d="M1431 479h18v33h-18zm-49 32h117v14h-117z"/>
+  <path fill="#faf0d7" d="M1383 359c3-42 23-63 57-63s54 21 57 63z"/>
+  <path fill="#ece1c9" d="M1408 344h64l-12 15h-40z"/>
+  <ellipse cx="1451" cy="729" fill="#4a3e34" opacity=".22" rx="225" ry="27"/>
+  <path fill="#496556" d="M1518 577c-9-67 1-117 32-153 20 48 24 98 9 151zm22 9c5-75 24-128 62-164 7 52-6 107-34 165zm-37-4c-40-40-61-86-62-139 45 29 74 75 91 137z"/>
+  <path fill="#967b5f" d="M1508 570h103l-12 145h-78z"/>
+  <path fill="#b59878" d="M1500 564h119v20h-119z"/>
+</svg>

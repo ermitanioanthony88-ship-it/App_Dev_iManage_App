@@ -4,6 +4,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 use App\Core\Router;
+use App\Controllers\HomeController;
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
 use App\Controllers\RoomController;
@@ -16,9 +17,16 @@ use App\Controllers\LocationController;
 use App\Controllers\ApiController;
 
 $router = new Router();
-$router->get('/', [DashboardController::class, 'index']);
+$router->get('/', [HomeController::class, 'index']);
+$router->get('/dashboard', [DashboardController::class, 'index']);
 $router->get('/login', [AuthController::class, 'loginForm']);
 $router->post('/login', [AuthController::class, 'login']);
+$router->get('/forgot-password', [AuthController::class, 'forgotPasswordForm']);
+$router->post('/forgot-password', [AuthController::class, 'forgotPassword']);
+$router->post('/forgot-password/resend', [AuthController::class, 'resendPasswordResetCode']);
+$router->post('/forgot-password/change-email', [AuthController::class, 'changePasswordResetEmail']);
+$router->post('/forgot-password/verify', [AuthController::class, 'verifyPasswordResetOtp']);
+$router->post('/forgot-password/reset', [AuthController::class, 'resetPassword']);
 $router->get('/register', [AuthController::class, 'registerForm']);
 $router->post('/register', [AuthController::class, 'register']);
 $router->post('/logout', [AuthController::class, 'logout']);
@@ -59,6 +67,7 @@ $router->post('/maintenance/update', [OperationsController::class, 'updateMainte
 
 $router->get('/settings', [SettingsController::class, 'index']);
 $router->post('/settings', [SettingsController::class, 'save']);
+$router->post('/settings/profile', [SettingsController::class, 'saveProfile']);
 
 $router->post('/api/auth/login', [ApiController::class, 'login']);
 $router->post('/api/auth/register', [ApiController::class, 'register']);
