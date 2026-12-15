@@ -74,6 +74,9 @@ $router->post('/settings/profile', [SettingsController::class, 'saveProfile']);
 $router->post('/api/auth/login', [ApiController::class, 'login']);
 $router->post('/api/auth/register', [ApiController::class, 'register']);
 $router->get('/api/auth/me', [ApiController::class, 'me']);
+$router->post('/api/profile', [ApiController::class, 'updateProfile']);
+$router->put('/api/profile', [ApiController::class, 'updateProfile']);
+$router->patch('/api/profile', [ApiController::class, 'updateProfile']);
 $router->post('/api/auth/logout', [ApiController::class, 'logout']);
 $router->get('/api/dashboard', [ApiController::class, 'dashboard']);
 $router->get('/api/locations', [ApiController::class, 'locations']);
@@ -125,6 +128,7 @@ $router->delete('/api/reservations/{id}', [ApiController::class, 'cancelReservat
 $router->post('/api/reservations/{id}/cancel', [ApiController::class, 'cancelReservation']);
 $router->post('/api/reservations/{id}/check-in', [ApiController::class, 'checkIn']);
 $router->post('/api/reservations/{id}/check-out', [ApiController::class, 'checkOut']);
+$router->post('/api/reservations/{id}/payments', [ApiController::class, 'recordReservationPayment']);
 
 $router->get('/api/housekeeping', [ApiController::class, 'housekeeping']);
 $router->post('/api/housekeeping', [ApiController::class, 'createHousekeeping']);
@@ -138,6 +142,20 @@ $router->get('/api/maintenance/{id}', [ApiController::class, 'maintenanceRequest
 $router->put('/api/maintenance/{id}', [ApiController::class, 'updateMaintenance']);
 $router->patch('/api/maintenance/{id}', [ApiController::class, 'updateMaintenance']);
 $router->delete('/api/maintenance/{id}', [ApiController::class, 'deleteMaintenance']);
+
+$router->get('/api/expense-categories', [ApiController::class, 'expenseCategories']);
+$router->post('/api/expense-categories', [ApiController::class, 'createExpenseCategory']);
+$router->get('/api/expense-categories/{id}', [ApiController::class, 'expenseCategory']);
+$router->put('/api/expense-categories/{id}', [ApiController::class, 'updateExpenseCategory']);
+$router->patch('/api/expense-categories/{id}', [ApiController::class, 'updateExpenseCategory']);
+$router->delete('/api/expense-categories/{id}', [ApiController::class, 'deleteExpenseCategory']);
+$router->get('/api/expenses/summary', [ApiController::class, 'expenseSummary']);
+$router->get('/api/expenses', [ApiController::class, 'expenses']);
+$router->post('/api/expenses', [ApiController::class, 'createExpense']);
+$router->get('/api/expenses/{id}', [ApiController::class, 'expense']);
+$router->put('/api/expenses/{id}', [ApiController::class, 'updateExpense']);
+$router->patch('/api/expenses/{id}', [ApiController::class, 'updateExpense']);
+$router->delete('/api/expenses/{id}', [ApiController::class, 'deleteExpense']);
 
 $router->get('/api/settings', [ApiController::class, 'settings']);
 $router->put('/api/settings', [ApiController::class, 'updateSettings']);

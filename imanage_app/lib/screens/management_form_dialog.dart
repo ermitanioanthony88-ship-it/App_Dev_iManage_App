@@ -42,6 +42,7 @@ class _Field {
         'guest_id',
         'unit_id',
         'assigned_to',
+        'category_id',
       }.contains(name);
 }
 
@@ -106,6 +107,8 @@ class _ManagementFormDialogState extends State<ManagementFormDialog> {
     'reservations' => 'reservation',
     'housekeeping' => 'housekeeping task',
     'maintenance' => 'maintenance request',
+    'expenses' => 'expense',
+    'expense-categories' => 'expense category',
     _ => 'record',
   };
 
@@ -226,6 +229,26 @@ class _ManagementFormDialogState extends State<ManagementFormDialog> {
                 (item) => _Option(
                   '${item['building_id']}',
                   '${item['building_name'] ?? 'Building'}',
+                ),
+              )
+              .toList();
+          break;
+        case 'expenses':
+          final categories = await widget.apiService.getManagementList(
+            'expense-categories',
+          );
+          final selectedCategoryId = '${widget.record?['category_id'] ?? ''}';
+          _options['category_id'] = categories
+              .where(
+                (item) =>
+                    item['is_active'] == 1 ||
+                    item['is_active'] == '1' ||
+                    '${item['category_id']}' == selectedCategoryId,
+              )
+              .map(
+                (item) => _Option(
+                  '${item['category_id']}',
+                  '${item['category_name'] ?? 'Category'}',
                 ),
               )
               .toList();
@@ -485,6 +508,28 @@ class _ManagementFormDialogState extends State<ManagementFormDialog> {
           numeric: true,
           initialValue: '0',
         ),
+        if (!_editing) ...[
+          const _Field(
+            'initial_payment_amount',
+            'Initial payment',
+            numeric: true,
+            initialValue: '0',
+          ),
+          const _Field(
+            'initial_payment_method',
+            'Initial payment method',
+            options: [
+              _Option('CASH', 'Cash'),
+              _Option('BANK_TRANSFER', 'Bank transfer'),
+              _Option('CREDIT_CARD', 'Credit card'),
+              _Option('DEBIT_CARD', 'Debit card'),
+              _Option('GCASH', 'GCash'),
+              _Option('MAYA', 'Maya'),
+              _Option('OTHER', 'Other'),
+            ],
+            initialValue: 'CASH',
+          ),
+        ],
       ],
       'housekeeping' => [
         _Field(
@@ -590,6 +635,45 @@ class _ManagementFormDialogState extends State<ManagementFormDialog> {
           initialValue: '1',
         ),
       ],
+      'expenses' => [
+        _Field(
+          'category_id',
+          'Category',
+          required: true,
+          options: _options['category_id'] ?? const [],
+        ),
+        const _Field('expense_title', 'Expense title', required: true),
+        const _Field('amount', 'Amount', required: true, numeric: true),
+        _Field(
+          'expense_date',
+          'Expense date',
+          required: true,
+          date: true,
+          initialValue: DateTime.now().toIso8601String().substring(0, 10),
+        ),
+        const _Field('vendor', 'Vendor'),
+        const _Field(
+          'payment_method',
+          'Payment method',
+          options: [
+            _Option('CASH', 'Cash'),
+            _Option('BANK_TRANSFER', 'Bank transfer'),
+            _Option('CREDIT_CARD', 'Credit card'),
+            _Option('DEBIT_CARD', 'Debit card'),
+            _Option('GCASH', 'GCash'),
+            _Option('MAYA', 'Maya'),
+            _Option('OTHER', 'Other'),
+          ],
+          initialValue: 'CASH',
+        ),
+        const _Field('reference_number', 'Reference number'),
+        const _Field('description', 'Description', multiline: true),
+      ],
+      'expense-categories' => [
+        const _Field('category_name', 'Category name', required: true),
+        const _Field('description', 'Description', multiline: true),
+        const _Field('is_active', 'Active'),
+      ],
       _ => const [],
     };
   }
@@ -605,6 +689,13 @@ class _ManagementFormDialogState extends State<ManagementFormDialog> {
     }
     if (field.numeric && double.tryParse(value) == null) {
       return 'Enter a valid number.';
+    }
+    if (field.name == 'amount' && (double.tryParse(value) ?? 0) <= 0) {
+      return 'Amount must be greater than zero.';
+    }
+    if (field.name == 'initial_payment_amount' &&
+        (double.tryParse(value) ?? 0) < 0) {
+      return 'Payment cannot be negative.';
     }
     if (field.name == 'email' &&
         !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value)) {
@@ -668,6 +759,12 @@ class _ManagementFormDialogState extends State<ManagementFormDialog> {
         }
       } else {
         final value = _controllers[field.name]!.text.trim();
+        if (value.isEmpty &&
+            !field.required &&
+            (field.integer || field.numeric)) {
+          data[field.name] = null;
+          continue;
+        }
         if (field.integer && value.isNotEmpty) {
           data[field.name] = int.parse(value);
         } else if (field.numeric && value.isNotEmpty) {
@@ -693,6 +790,8 @@ class _ManagementFormDialogState extends State<ManagementFormDialog> {
           'reservations' => 'reservation_id',
           'housekeeping' => 'task_id',
           'maintenance' => 'maintenance_id',
+          'expenses' => 'expense_id',
+          'expense-categories' => 'category_id',
           _ => 'id',
         };
         final id = int.tryParse('${widget.record?[idKey]}');

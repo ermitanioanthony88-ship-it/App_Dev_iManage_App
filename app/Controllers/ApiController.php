@@ -5,7 +5,10 @@ use App\Core\ApiException;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Core\JsonResponse;
+use App\Core\ProfilePhotoStorage;
 use App\Models\Dashboard;
+use App\Models\Category;
+use App\Models\Expense;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\User;
@@ -52,7 +55,7 @@ final class ApiController extends Controller
             throw new ApiException(401, 'unauthenticated', 'A valid bearer token is required.');
         }
         $stmt = $this->db()->prepare(
-            "SELECT u.user_id,u.property_id,u.first_name,u.last_name,u.email,u.username,u.phone,u.account_status,
+            "SELECT u.user_id,u.property_id,u.first_name,u.last_name,u.email,u.username,u.phone,u.profile_photo,u.account_status,
                     r.role_name,p.property_name,t.token_id
              FROM api_tokens t
              JOIN users u ON u.user_id=t.user_id
@@ -88,6 +91,7 @@ final class ApiController extends Controller
             'username' => $user['username'],
             'email' => $user['email'],
             'phone' => $user['phone'],
+            'profile_photo' => $user['profile_photo'] ?? null,
             'role' => $user['role_name'],
             'property_name' => $user['property_name'],
         ];
@@ -206,6 +210,7 @@ final class ApiController extends Controller
         $permissionByAction = [
             'me' => null,
             'logout' => null,
+            'updateProfile' => null,
             'dashboard' => 'dashboard.view',
 
             'locations' => 'property_structure.view',
@@ -254,6 +259,19 @@ final class ApiController extends Controller
             'cancelReservation' => 'reservations.manage',
             'checkIn' => 'reservations.manage',
             'checkOut' => 'reservations.manage',
+            'recordReservationPayment' => 'finance.manage',
+
+            'expenses' => 'finance.manage',
+            'expense' => 'finance.manage',
+            'expenseSummary' => 'finance.manage',
+            'createExpense' => 'finance.manage',
+            'updateExpense' => 'finance.manage',
+            'deleteExpense' => 'finance.manage',
+            'expenseCategories' => 'finance.manage',
+            'expenseCategory' => 'finance.manage',
+            'createExpenseCategory' => 'finance.manage',
+            'updateExpenseCategory' => 'finance.manage',
+            'deleteExpenseCategory' => 'finance.manage',
 
             'housekeeping' => 'housekeeping.view',
             'housekeepingTask' => 'housekeeping.view',
@@ -388,6 +406,54 @@ final class ApiController extends Controller
     public function me(array $params = []): never
     {
         JsonResponse::success($this->userData($this->propertyUser()));
+    }
+
+    public function updateProfile(array $params = []): never
+    {
+        $user = $this->propertyUser();
+        $input = $this->input();
+        $data = [
+            'first_name' => $this->requiredString($input, 'first_name', 100),
+            'last_name' => $this->requiredString($input, 'last_name', 100),
+            'email' => $this->requiredString($input, 'email', 150),
+            'phone' => $this->nullableString($input['phone'] ?? null, 30),
+        ];
+        if (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+            throw new ApiException(422, 'validation_error', 'email must be a valid email address.');
+        }
+        $model = new User();
+        if ($model->emailInUse($data['email'], (int) $user['user_id'])) {
+            throw new ApiException(409, 'email_conflict', 'That email address is already in use.');
+        }
+
+        $oldPhoto = $user['profile_photo'] ?? null;
+        $photo = !empty($input['remove_profile_photo']) ? null : $oldPhoto;
+        $newPhoto = null;
+        if (isset($_FILES['profile_photo'])
+            && ($_FILES['profile_photo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            try {
+                $newPhoto = ProfilePhotoStorage::store($_FILES['profile_photo']);
+                $photo = $newPhoto;
+            } catch (\InvalidArgumentException $e) {
+                throw new ApiException(422, 'validation_error', $e->getMessage());
+            }
+        }
+        $data['profile_photo'] = $photo;
+        try {
+            if (!$model->updateProfile((int) $user['user_id'], (int) $user['property_id'], $data)) {
+                throw new \RuntimeException('The profile could not be updated.');
+            }
+        } catch (\Throwable $e) {
+            if ($newPhoto !== null) {
+                ProfilePhotoStorage::delete($newPhoto);
+            }
+            throw $e;
+        }
+        if ($photo !== $oldPhoto) {
+            ProfilePhotoStorage::delete($oldPhoto);
+        }
+        $user = array_merge($user, $data);
+        JsonResponse::success($this->userData($user), 'Profile updated.');
     }
 
     public function logout(array $params = []): never
@@ -1036,12 +1102,18 @@ final class ApiController extends Controller
     {
         return "SELECT r.*,g.first_name,g.middle_name,g.last_name,g.email AS guest_email,g.phone AS guest_phone,
             ru.unit_id,ru.assigned_rate,ru.rate_duration,ru.number_of_occupants,ru.subtotal,
-            u.unit_code,rm.room_id,rm.room_number,rt.type_name
+            u.unit_code,rm.room_id,rm.room_number,rt.type_name,
+            COALESCE(payment_summary.amount_paid,0) AS amount_paid,
+            COALESCE(payment_summary.balance,r.total_amount) AS balance
             FROM reservations r JOIN guests g ON g.guest_id=r.guest_id
             LEFT JOIN reservation_units ru ON ru.reservation_id=r.reservation_id
             LEFT JOIN rentable_units u ON u.unit_id=ru.unit_id
             LEFT JOIN rooms rm ON rm.room_id=u.room_id
-            LEFT JOIN room_types rt ON rt.room_type_id=rm.room_type_id";
+            LEFT JOIN room_types rt ON rt.room_type_id=rm.room_type_id
+            LEFT JOIN (
+            SELECT reservation_id,SUM(amount_paid) AS amount_paid,SUM(balance) AS balance
+            FROM invoices GROUP BY reservation_id
+            ) payment_summary ON payment_summary.reservation_id=r.reservation_id";
     }
 
     public function reservations(array $params = []): never
@@ -1120,8 +1192,20 @@ final class ApiController extends Controller
         if ($adults + $children > (int) $unit['unit_capacity']) {
             throw new ApiException(422, 'validation_error', 'The selected rentable unit does not have enough capacity.');
         }
-        $rate = $this->amount($input + ['assigned_rate' => $old['assigned_rate'] ?? $unit['base_rate']], 'assigned_rate');
-        $total = $this->amount($input + ['total_amount' => $old['total_amount'] ?? $rate], 'total_amount');
+        $rate = $this->amount(
+            $input,
+            'assigned_rate',
+            (float) ($old['assigned_rate'] ?? $unit['base_rate'])
+        );
+        $total = $this->amount(
+            $input,
+            'total_amount',
+            (float) ($old['total_amount'] ?? $rate)
+        );
+        $initialPayment = $this->amount($input, 'initial_payment_amount');
+        if ($initialPayment > $total) {
+            throw new ApiException(422, 'validation_error', 'initial_payment_amount cannot exceed total_amount.');
+        }
         return [
             'guest_id' => $guestId,
             'unit_id' => $unitId,
@@ -1134,6 +1218,13 @@ final class ApiController extends Controller
             'assigned_rate' => $rate,
             'rate_duration' => $this->enum($input + ['rate_duration' => $old['rate_duration'] ?? $unit['rate_duration']], 'rate_duration', ['HOURLY','DAILY','WEEKLY','MONTHLY','YEARLY'], (string) $unit['rate_duration']),
             'total_amount' => $total,
+            'initial_payment_amount' => $initialPayment,
+            'initial_payment_method' => $this->enum(
+                $input,
+                'initial_payment_method',
+                Reservation::PAYMENT_METHODS,
+                'CASH'
+            ),
         ];
     }
 
@@ -1237,6 +1328,43 @@ final class ApiController extends Controller
     public function checkOut(array $params): never
     {
         $this->transitionReservation($params, 'out');
+    }
+
+    public function recordReservationPayment(array $params): never
+    {
+        $user = $this->propertyUser();
+        $reservationId = $this->id($params, 'id');
+        $input = $this->input();
+        $amount = $input['amount'] ?? null;
+        if ((!is_string($amount) && !is_int($amount) && !is_float($amount))
+            || !is_numeric($amount) || !is_finite((float) $amount) || (float) $amount <= 0) {
+            throw new ApiException(422, 'validation_error', 'amount must be a positive number.');
+        }
+        $method = $this->enum($input, 'payment_method', Reservation::PAYMENT_METHODS, 'CASH');
+        $check = $this->db()->prepare('SELECT reservation_id FROM reservations WHERE reservation_id=? AND property_id=?');
+        $check->execute([$reservationId, $user['property_id']]);
+        if (!$check->fetchColumn()) {
+            throw new ApiException(404, 'not_found', 'Reservation not found.');
+        }
+        try {
+            (new Reservation())->recordPayment(
+                $reservationId,
+                (int) $user['property_id'],
+                (string) $amount,
+                $method,
+                (int) $user['user_id']
+            );
+        } catch (\InvalidArgumentException $e) {
+            throw new ApiException(422, 'validation_error', $e->getMessage());
+        } catch (\RuntimeException $e) {
+            throw new ApiException(409, 'payment_conflict', $e->getMessage());
+        }
+        $summary = $this->db()->prepare(
+            'SELECT COALESCE(SUM(amount_paid),0) AS amount_paid, COALESCE(SUM(balance),0) AS balance
+             FROM invoices WHERE reservation_id=?'
+        );
+        $summary->execute([$reservationId]);
+        JsonResponse::success($summary->fetch(), 'Payment recorded.');
     }
 
     private function transitionReservation(array $params, string $action): never
@@ -1589,5 +1717,178 @@ final class ApiController extends Controller
             throw $e;
         }
         JsonResponse::success(['property_id' => $propertyId], 'Property settings updated.');
+    }
+
+    public function expenseCategories(array $params = []): never
+    {
+        $user = $this->propertyUser();
+        JsonResponse::success((new Category())->all((int) $user['property_id']));
+    }
+
+    public function createExpenseCategory(array $params = []): never
+    {
+        $user = $this->propertyUser();
+        $input = $this->input();
+        (new Category())->create(
+            (int) $user['property_id'],
+            $this->requiredString($input, 'category_name', 100),
+            $this->nullableString($input['description'] ?? null, 255) ?? ''
+        );
+        JsonResponse::success(null, 'Expense category created.', null, 201);
+    }
+
+    public function expenseCategory(array $params): never
+    {
+        $user = $this->propertyUser();
+        $category = (new Category())->find($this->id($params, 'id'), (int) $user['property_id']);
+        if (!$category) {
+            throw new ApiException(404, 'not_found', 'Expense category not found.');
+        }
+        JsonResponse::success($category);
+    }
+
+    public function updateExpenseCategory(array $params): never
+    {
+        $user = $this->propertyUser();
+        $id = $this->id($params, 'id');
+        $model = new Category();
+        $old = $model->find($id, (int) $user['property_id']);
+        if (!$old) {
+            throw new ApiException(404, 'not_found', 'Expense category not found.');
+        }
+        $input = $this->input();
+        $active = $input['is_active'] ?? $old['is_active'];
+        if (!in_array((string) $active, ['0', '1'], true)) {
+            throw new ApiException(422, 'validation_error', 'is_active must be 0 or 1.');
+        }
+        $model->update(
+            $id,
+            (int) $user['property_id'],
+            $this->requiredString($input, 'category_name', 100),
+            $this->nullableString($input['description'] ?? null, 255) ?? '',
+            (int) $active
+        );
+        JsonResponse::success(null, 'Expense category updated.');
+    }
+
+    public function deleteExpenseCategory(array $params): never
+    {
+        $user = $this->propertyUser();
+        $id = $this->id($params, 'id');
+        $model = new Category();
+        if (!$model->find($id, (int) $user['property_id'])) {
+            throw new ApiException(404, 'not_found', 'Expense category not found.');
+        }
+        if (!$model->delete($id, (int) $user['property_id'])) {
+            throw new ApiException(409, 'category_in_use', 'Categories used by expenses cannot be deleted. Deactivate this category instead.');
+        }
+        JsonResponse::success(null, 'Expense category deleted.');
+    }
+
+    public function expenses(array $params = []): never
+    {
+        $user = $this->propertyUser();
+        [$page, $perPage, $offset] = $this->page();
+        $items = (new Expense())->list(
+            (int) $user['property_id'],
+            $this->nullableString($_GET['search'] ?? null) ?? '',
+            $this->nullableString($_GET['from'] ?? null, 10) ?? '',
+            $this->nullableString($_GET['to'] ?? null, 10) ?? '',
+            $this->nullableString($_GET['category'] ?? null, 10) ?? ''
+        );
+        $this->listResult(array_slice($items, $offset, $perPage), count($items), $page, $perPage);
+    }
+
+    public function expenseSummary(array $params = []): never
+    {
+        $user = $this->propertyUser();
+        JsonResponse::success((new Expense())->totals((int) $user['property_id']));
+    }
+
+    public function expense(array $params): never
+    {
+        $user = $this->propertyUser();
+        $expense = (new Expense())->find($this->id($params, 'id'), (int) $user['property_id']);
+        if (!$expense) {
+            throw new ApiException(404, 'not_found', 'Expense not found.');
+        }
+        JsonResponse::success($expense);
+    }
+
+    public function createExpense(array $params = []): never
+    {
+        $user = $this->propertyUser();
+        $input = $this->input();
+        $data = $this->expenseData($input, (int) $user['property_id']);
+        try {
+            (new Expense())->create((int) $user['property_id'], (int) $user['user_id'], $data);
+        } catch (\RuntimeException $e) {
+            throw new ApiException(422, 'validation_error', $e->getMessage());
+        }
+        JsonResponse::success(null, 'Expense recorded.', null, 201);
+    }
+
+    public function updateExpense(array $params): never
+    {
+        $user = $this->propertyUser();
+        $id = $this->id($params, 'id');
+        $model = new Expense();
+        if (!$model->find($id, (int) $user['property_id'])) {
+            throw new ApiException(404, 'not_found', 'Expense not found.');
+        }
+        try {
+            $model->update(
+                $id,
+                (int) $user['property_id'],
+                $this->expenseData($this->input(), (int) $user['property_id'])
+            );
+        } catch (\RuntimeException $e) {
+            throw new ApiException(422, 'validation_error', $e->getMessage());
+        }
+        JsonResponse::success(null, 'Expense updated.');
+    }
+
+    public function deleteExpense(array $params): never
+    {
+        $user = $this->propertyUser();
+        $id = $this->id($params, 'id');
+        $model = new Expense();
+        if (!$model->find($id, (int) $user['property_id'])) {
+            throw new ApiException(404, 'not_found', 'Expense not found.');
+        }
+        $model->delete($id, (int) $user['property_id']);
+        JsonResponse::success(null, 'Expense voided.');
+    }
+
+    private function expenseData(array $input, int $propertyId): array
+    {
+        $amount = $input['amount'] ?? null;
+        if ((!is_string($amount) && !is_int($amount) && !is_float($amount))
+            || !preg_match('/^\d+(?:\.\d{1,2})?$/', (string) $amount)
+            || (float) $amount <= 0) {
+            throw new ApiException(422, 'validation_error', 'amount must be greater than zero and have no more than two decimal places.');
+        }
+        $date = $this->requiredString($input, 'expense_date', 10);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            throw new ApiException(422, 'validation_error', 'expense_date must use YYYY-MM-DD format.');
+        }
+        [$year, $month, $day] = array_map('intval', explode('-', $date));
+        if (!checkdate($month, $day, $year)) {
+            throw new ApiException(422, 'validation_error', 'expense_date must be a valid calendar date.');
+        }
+        $categoryId = $this->integer($input, 'category_id', 1);
+        if (!(new Category())->find($categoryId, $propertyId)) {
+            throw new ApiException(422, 'validation_error', 'category_id does not identify a category at this property.');
+        }
+        return [
+            'category_id' => $categoryId,
+            'expense_title' => $this->requiredString($input, 'expense_title', 150),
+            'description' => $this->nullableString($input['description'] ?? null),
+            'amount' => (float) $amount,
+            'expense_date' => $date,
+            'vendor' => $this->nullableString($input['vendor'] ?? null, 150),
+            'payment_method' => $this->enum($input, 'payment_method', ['CASH', 'BANK_TRANSFER', 'CREDIT_CARD', 'DEBIT_CARD', 'GCASH', 'MAYA', 'OTHER'], 'CASH'),
+            'reference_number' => $this->nullableString($input['reference_number'] ?? null, 100),
+        ];
     }
 }

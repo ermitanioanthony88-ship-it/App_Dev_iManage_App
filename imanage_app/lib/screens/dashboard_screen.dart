@@ -4,15 +4,20 @@ import '../models/dashboard_data.dart';
 import '../models/user_profile.dart';
 import '../services/api_service.dart';
 import 'management_list_screen.dart';
+import 'settings_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     required this.apiService,
+    required this.themeMode,
+    required this.onThemeModeChanged,
     required this.onSignOut,
     super.key,
   });
 
   final ApiService apiService;
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onThemeModeChanged;
   final VoidCallback onSignOut;
 
   @override
@@ -107,13 +112,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(11),
               ),
-              child: Text(
-                'i',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.primary,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                ),
+              child: Icon(
+                Icons.hotel_rounded,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
             const SizedBox(width: 10),
@@ -159,6 +160,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     user: _user!,
                     onRefresh: _loadDashboard,
                   )
+          : _activeSection == 'settings'
+          ? SettingsScreen(
+              key: const ValueKey('settings'),
+              apiService: widget.apiService,
+              themeMode: widget.themeMode,
+              onThemeModeChanged: widget.onThemeModeChanged,
+              onUnauthorized: () async {
+                await widget.apiService.clearToken();
+                if (mounted) widget.onSignOut();
+              },
+              onSaved: _loadDashboard,
+            )
           : ManagementListScreen(
               key: ValueKey(_activeSection),
               section: _activeSection,
@@ -193,35 +206,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
         destinations: isAdmin
             ? const [
                 NavigationDestination(
-                  icon: Icon(Icons.space_dashboard_outlined),
-                  selectedIcon: Icon(Icons.space_dashboard),
+                  icon: Icon(Icons.dashboard_customize_outlined),
+                  selectedIcon: Icon(Icons.dashboard_customize),
                   label: 'Dashboard',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.bed_outlined),
-                  selectedIcon: Icon(Icons.bed),
+                  icon: Icon(Icons.bedroom_parent_outlined),
+                  selectedIcon: Icon(Icons.bedroom_parent),
                   label: 'Rooms',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.people_outline),
-                  selectedIcon: Icon(Icons.people),
+                  icon: Icon(Icons.people_alt_outlined),
+                  selectedIcon: Icon(Icons.people_alt),
                   label: 'Guests',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.event_note_outlined),
-                  selectedIcon: Icon(Icons.event_note),
+                  icon: Icon(Icons.book_online_outlined),
+                  selectedIcon: Icon(Icons.book_online),
                   label: 'Bookings',
                 ),
               ]
             : const [
                 NavigationDestination(
-                  icon: Icon(Icons.space_dashboard_outlined),
-                  selectedIcon: Icon(Icons.space_dashboard),
+                  icon: Icon(Icons.dashboard_customize_outlined),
+                  selectedIcon: Icon(Icons.dashboard_customize),
                   label: 'Dashboard',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.bed_outlined),
-                  selectedIcon: Icon(Icons.bed),
+                  icon: Icon(Icons.bedroom_parent_outlined),
+                  selectedIcon: Icon(Icons.bedroom_parent),
                   label: 'Rooms',
                 ),
                 NavigationDestination(
@@ -265,13 +278,9 @@ class _NavigationDrawer extends StatelessWidget {
             children: [
               CircleAvatar(
                 backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                child: Text(
-                  'i',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                  ),
+                child: Icon(
+                  Icons.hotel_rounded,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -298,23 +307,98 @@ class _NavigationDrawer extends StatelessWidget {
         ),
         if (isAdmin) ...[
           const _DrawerSectionLabel('WORKSPACE'),
-          _drawerItem(context, 'Dashboard', 'dashboard', Icons.space_dashboard),
+          _drawerItem(
+            context,
+            'Dashboard',
+            'dashboard',
+            Icons.dashboard_customize_outlined,
+          ),
           const _DrawerSectionLabel('PROPERTY'),
-          _drawerItem(context, 'Rooms', 'rooms', Icons.bed),
-          _drawerItem(context, 'Room types', 'room-types', Icons.category_outlined),
-          _drawerItem(context, 'Beds / units', 'units', Icons.bedroom_parent_outlined),
-          _drawerItem(context, 'Buildings & floors', 'locations', Icons.apartment_outlined),
-          _drawerItem(context, 'Guests / tenants', 'guests', Icons.people_outline),
-          _drawerItem(context, 'Reservations', 'reservations', Icons.event_note_outlined),
+          _drawerItem(context, 'Rooms', 'rooms', Icons.bedroom_parent_outlined),
+          _drawerItem(
+            context,
+            'Room types',
+            'room-types',
+            Icons.category_outlined,
+          ),
+          _drawerItem(
+            context,
+            'Beds / units',
+            'units',
+            Icons.bedroom_parent_outlined,
+          ),
+          _drawerItem(
+            context,
+            'Buildings & floors',
+            'locations',
+            Icons.apartment_outlined,
+          ),
+          _drawerItem(
+            context,
+            'Guests / tenants',
+            'guests',
+            Icons.people_outline,
+          ),
+          _drawerItem(
+            context,
+            'Reservations',
+            'reservations',
+            Icons.event_note_outlined,
+          ),
           const _DrawerSectionLabel('OPERATIONS'),
-          _drawerItem(context, 'Housekeeping', 'housekeeping', Icons.cleaning_services_outlined),
-          _drawerItem(context, 'Maintenance', 'maintenance', Icons.handyman_outlined),
+          _drawerItem(
+            context,
+            'Housekeeping',
+            'housekeeping',
+            Icons.cleaning_services_outlined,
+          ),
+          _drawerItem(
+            context,
+            'Maintenance',
+            'maintenance',
+            Icons.handyman_outlined,
+          ),
+          const _DrawerSectionLabel('FINANCE'),
+          _drawerItem(
+            context,
+            'Expenses',
+            'expenses',
+            Icons.receipt_long_outlined,
+          ),
+          _drawerItem(
+            context,
+            'Expense categories',
+            'expense-categories',
+            Icons.category_outlined,
+          ),
+          const _DrawerSectionLabel('PREFERENCES'),
+          _drawerItem(context, 'Settings', 'settings', Icons.settings_outlined),
         ] else ...[
           const _DrawerSectionLabel('MY WORK'),
-          _drawerItem(context, 'Dashboard', 'dashboard', Icons.space_dashboard),
-          _drawerItem(context, 'Room details', 'rooms', Icons.bed),
-          _drawerItem(context, 'Assigned housekeeping', 'housekeeping', Icons.cleaning_services_outlined),
-          _drawerItem(context, 'Assigned maintenance', 'maintenance', Icons.handyman_outlined),
+          _drawerItem(
+            context,
+            'Dashboard',
+            'dashboard',
+            Icons.dashboard_customize_outlined,
+          ),
+          _drawerItem(
+            context,
+            'Room details',
+            'rooms',
+            Icons.bedroom_parent_outlined,
+          ),
+          _drawerItem(
+            context,
+            'Assigned housekeeping',
+            'housekeeping',
+            Icons.cleaning_services_outlined,
+          ),
+          _drawerItem(
+            context,
+            'Assigned maintenance',
+            'maintenance',
+            Icons.handyman_outlined,
+          ),
         ],
         ListTile(
           leading: const Icon(Icons.logout),
@@ -345,6 +429,7 @@ class _NavigationDrawer extends StatelessWidget {
             'guests' => 2,
             'housekeeping' => isAdmin ? 3 : 2,
             'maintenance' => isAdmin ? 3 : 3,
+            'expenses' || 'expense-categories' || 'settings' => 0,
             _ => 0,
           };
           onSelected(section, index);
@@ -462,7 +547,8 @@ class _DashboardContent extends StatelessWidget {
                     _MetricCard(
                       width: width,
                       title: 'Revenue',
-                      value: '₱${dashboard.revenueThisMonth.toStringAsFixed(2)}',
+                      value:
+                          '₱${dashboard.revenueThisMonth.toStringAsFixed(2)}',
                       detail: 'This month',
                       icon: Icons.payments_outlined,
                       color: const Color(0xFF3B7A50),
@@ -485,49 +571,70 @@ class _DashboardContent extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Wrap(
-                spacing: 20,
+                spacing: 14,
                 runSpacing: 12,
                 children: [
                   _StatusCount(
-                    label: 'Occupied',
-                    count: dashboard.occupiedRooms,
+                    label: 'Ready',
+                    count: dashboard.availableRooms,
                     color: const Color(0xFF176B68),
+                    icon: Icons.check_circle_outline,
                   ),
                   _StatusCount(
-                    label: 'Dirty',
-                    count: dashboard.dirtyRooms,
+                    label: 'Occupied',
+                    count: dashboard.occupiedRooms,
+                    color: const Color(0xFF5475B5),
+                    icon: Icons.person_pin_circle_outlined,
+                  ),
+                  _StatusCount(
+                    label: 'Reserved',
+                    count: dashboard.reservedRooms,
+                    color: const Color(0xFF7B61A8),
+                    icon: Icons.event_available_outlined,
+                  ),
+                  _StatusCount(
+                    label: 'Needs service',
+                    count: dashboard.needsServiceRooms,
                     color: const Color(0xFFBC7A25),
+                    icon: Icons.cleaning_services_outlined,
                   ),
                   _StatusCount(
                     label: 'Maintenance',
                     count: dashboard.maintenanceRooms,
                     color: theme.colorScheme.error,
+                    icon: Icons.build_outlined,
+                  ),
+                  _StatusCount(
+                    label: 'Inactive',
+                    count: dashboard.inactiveRooms,
+                    color: theme.colorScheme.onSurfaceVariant,
+                    icon: Icons.pause_circle_outline,
                   ),
                 ],
               ),
             ),
           ),
           if (user.role.toUpperCase() == 'ADMIN') ...[
-          const SizedBox(height: 24),
-          Text(
-            'Recent reservations',
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (dashboard.recentReservations.isEmpty)
-            const Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: EdgeInsets.all(20),
-                child: Text('No recent reservations.'),
+            const SizedBox(height: 24),
+            Text(
+              'Recent reservations',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-            )
-          else
-            ...dashboard.recentReservations.map(
-              (reservation) => _ReservationCard(reservation: reservation),
             ),
+            const SizedBox(height: 12),
+            if (dashboard.recentReservations.isEmpty)
+              const Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No recent reservations.'),
+                ),
+              )
+            else
+              ...dashboard.recentReservations.map(
+                (reservation) => _ReservationCard(reservation: reservation),
+              ),
           ],
         ],
       ),
@@ -598,23 +705,21 @@ class _StatusCount extends StatelessWidget {
     required this.label,
     required this.count,
     required this.color,
+    required this.icon,
   });
 
   final String label;
   final int count;
   final Color color;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 9,
-          height: 9,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 8),
+        Icon(icon, size: 19, color: color),
+        const SizedBox(width: 7),
         Text('$label  $count'),
       ],
     );

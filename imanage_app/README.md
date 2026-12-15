@@ -38,7 +38,11 @@ if the database does not already have API tokens, then apply
 database. The full SQL dump already includes both API tokens and property-scoped
 guests.
 
-The dashboard and navigation drawer retain the current iManage layout. Room,
-room type, bed/unit, building/floor, guest, reservation, housekeeping, and
-maintenance lists support add, edit, and delete actions. Reservations also
-support cancellation, check-in, and check-out. Pull down on a list to refresh.
+The dashboard includes room readiness counts and the navigation drawer exposes
+property settings and finance. Admins can update profile/property details and
+appearance, upload or remove a profile photo, manage expense categories and
+expenses, and record reservation payments. Reservations support initial
+payments, later partial/full payments, cancellation, check-in, and check-out.
+Room, room type, bed/unit, building/floor, guest, housekeeping, and maintenance
+lists support their available add, edit, status, and delete actions. Pull down
+on a list to refresh.

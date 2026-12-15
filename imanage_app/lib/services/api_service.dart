@@ -25,12 +25,19 @@ class ApiService {
       _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   static const _tokenKey = 'imanage_api_token';
+  static const _themeModeKey = 'imanage_theme_mode';
   static const _requestTimeout = Duration(seconds: 20);
 
   final http.Client _client;
   final FlutterSecureStorage _secureStorage;
 
   Future<String?> readToken() => _secureStorage.read(key: _tokenKey);
+
+  Future<String?> readThemeMode() =>
+      _secureStorage.read(key: _themeModeKey);
+
+  Future<void> saveThemeMode(String themeMode) =>
+      _secureStorage.write(key: _themeModeKey, value: themeMode);
 
   Future<void> clearToken() => _secureStorage.delete(key: _tokenKey);
 
@@ -68,6 +75,69 @@ class ApiService {
     return UserProfile.fromJson(_asMap(response['data']));
   }
 
+  Future<UserProfile> updateProfile(
+    Map<String, dynamic> fields, {
+    String? photoPath,
+    bool removeProfilePhoto = false,
+  }) async {
+    final token = await readToken();
+    if (token == null || token.isEmpty) {
+      throw const ApiException(
+        'Your session has expired. Please sign in again.',
+        statusCode: 401,
+      );
+    }
+
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('${ApiConfig.baseUrl}/api/profile'),
+    )..headers.addAll({
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $token',
+    });
+    fields.forEach((key, value) {
+      request.fields[key] = '$value';
+    });
+    if (removeProfilePhoto) {
+      request.fields['remove_profile_photo'] = '1';
+    }
+    if (photoPath != null) {
+      request.files.add(
+        await http.MultipartFile.fromPath('profile_photo', photoPath),
+      );
+    }
+
+    late final http.Response response;
+    try {
+      final streamed = await _client.send(request).timeout(_requestTimeout);
+      response = await http.Response.fromStream(streamed).timeout(
+        _requestTimeout,
+      );
+    } on SocketException {
+      throw const ApiException(
+        'Could not connect to the server. Check the API URL and network.',
+      );
+    } on TimeoutException {
+      throw const ApiException('The server took too long to respond.');
+    } on http.ClientException {
+      throw const ApiException(
+        'Could not connect to the server. Check the API URL and network.',
+      );
+    }
+
+    final decoded = _decodeResponse(response);
+    return UserProfile.fromJson(_asMap(decoded['data']));
+  }
+
+  Future<Map<String, dynamic>> getSettings() async {
+    final response = await _request('GET', '/api/settings');
+    return _asMap(response['data']);
+  }
+
+  Future<void> updateSettings(Map<String, dynamic> fields) async {
+    await _request('PUT', '/api/settings', body: fields);
+  }
+
   Future<DashboardData> getDashboard() async {
     final response = await _request('GET', '/api/dashboard');
     return DashboardData.fromJson(_asMap(response['data']));
@@ -97,8 +167,15 @@ class ApiService {
       'reservations' => '/api/reservations',
       'housekeeping' => '/api/housekeeping',
       'maintenance' => '/api/maintenance',
+      'expenses' => '/api/expenses',
+      'expense-categories' => '/api/expense-categories',
       _ => throw ArgumentError.value(section, 'section', 'Unknown section'),
     };
+  }
+
+  Future<Map<String, dynamic>> getExpenseSummary() async {
+    final response = await _request('GET', '/api/expenses/summary');
+    return _asMap(response['data']);
   }
 
   Future<List<Map<String, dynamic>>> getLocations() async {
@@ -147,6 +224,18 @@ class ApiService {
       throw ArgumentError.value(action, 'action', 'Unknown reservation action');
     }
     await _request('POST', '/api/reservations/$id/$action');
+  }
+
+  Future<void> recordReservationPayment(
+    int id, {
+    required String amount,
+    required String paymentMethod,
+  }) async {
+    await _request(
+      'POST',
+      '/api/reservations/$id/payments',
+      body: {'amount': amount, 'payment_method': paymentMethod},
+    );
   }
 
   Future<void> logout() async {
@@ -221,6 +310,10 @@ class ApiService {
       );
     }
 
+    return _decodeResponse(response);
+  }
+
+  Map<String, dynamic> _decodeResponse(http.Response response) {
     late final Map<String, dynamic> decoded;
     try {
       final json = jsonDecode(response.body);

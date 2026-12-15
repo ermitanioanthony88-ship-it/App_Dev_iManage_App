@@ -1,6 +1,7 @@
 <?php
 namespace App\Controllers;
 use App\Core\Controller;
+use App\Core\ProfilePhotoStorage;
 use App\Models\Property;
 use App\Models\User;
 class SettingsController extends Controller {
@@ -62,7 +63,7 @@ class SettingsController extends Controller {
         try {
             if(!empty($_POST['remove_profile_photo'])) $photo=null;
             if(isset($_FILES['profile_photo'])&&($_FILES['profile_photo']['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE) {
-                $newPhoto=$this->storeProfilePhoto($_FILES['profile_photo']);
+                $newPhoto=ProfilePhotoStorage::store($_FILES['profile_photo']);
                 $photo=$newPhoto;
             }
             $updated=$userModel->updateProfile((int)$u['user_id'],(int)$u['property_id'],[
@@ -73,44 +74,16 @@ class SettingsController extends Controller {
         } catch(\InvalidArgumentException $error) {
             validation_redirect(['profile_photo'=>$error->getMessage()],'/settings#profile');
         } catch(\Throwable $error) {
-            if($newPhoto!==null) $this->deleteProfilePhoto($newPhoto);
+            if($newPhoto!==null) ProfilePhotoStorage::delete($newPhoto);
             error_log('Profile update failed: '.$error->getMessage());
             flash('error','Could not save your profile. Please try again.');
             redirect('/settings#profile');
         }
-        if($photo!==$profile['profile_photo']) $this->deleteProfilePhoto($profile['profile_photo']);
+        if($photo!==$profile['profile_photo']) ProfilePhotoStorage::delete($profile['profile_photo']);
         $_SESSION['user']['name']=$firstName.' '.$lastName;
         $_SESSION['user']['email']=$email;
         $_SESSION['user']['phone']=$phone;
         $_SESSION['user']['profile_photo']=$photo;
         flash('success','Your profile has been updated.');redirect('/settings#profile');
-    }
-    private function storeProfilePhoto(array $upload): string {
-        if(($upload['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK) {
-            throw new \InvalidArgumentException('The profile photo could not be uploaded.');
-        }
-        if(($upload['size']??0)<1||$upload['size']>2*1024*1024||!is_uploaded_file($upload['tmp_name']??'')) {
-            throw new \InvalidArgumentException('Choose an image smaller than 2 MB.');
-        }
-        $imageInfo=@getimagesize($upload['tmp_name']);
-        $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($upload['tmp_name']);
-        $extensions=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
-        if(!$imageInfo||!isset($extensions[$mime])||$imageInfo[0]>4096||$imageInfo[1]>4096||$imageInfo[0]*$imageInfo[1]>16000000) {
-            throw new \InvalidArgumentException('Choose a JPG, PNG, or WebP image up to 4096 px per side and 16 megapixels.');
-        }
-        $relative='uploads/profile/'.bin2hex(random_bytes(16)).'.'.$extensions[$mime];
-        $directory=dirname(__DIR__,2).'/public/uploads/profile';
-        if(!is_dir($directory)&&!mkdir($directory,0750,true)&&!is_dir($directory)) {
-            throw new \RuntimeException('Profile photo storage is unavailable.');
-        }
-        if(!move_uploaded_file($upload['tmp_name'],$directory.'/'.basename($relative))) {
-            throw new \RuntimeException('The profile photo could not be stored.');
-        }
-        return $relative;
-    }
-    private function deleteProfilePhoto(?string $relative): void {
-        if(!$relative||!preg_match('#^uploads/profile/[a-f0-9]{32}\.(?:jpg|png|webp)$#D',$relative)) return;
-        $path=dirname(__DIR__,2).'/public/'.$relative;
-        if(is_file($path)&&!unlink($path)) error_log('Could not remove old profile photo: '.$path);
     }
 }

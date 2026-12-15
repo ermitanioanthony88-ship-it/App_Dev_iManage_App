@@ -23,6 +23,7 @@ class ManagementListScreen extends StatefulWidget {
 
 class _ManagementListScreenState extends State<ManagementListScreen> {
   List<Map<String, dynamic>> _items = const [];
+  Map<String, dynamic> _expenseSummary = const {};
   String? _errorMessage;
   bool _isLoading = true;
 
@@ -48,9 +49,13 @@ class _ManagementListScreenState extends State<ManagementListScreen> {
 
     try {
       final items = await widget.apiService.getManagementList(widget.section);
+      final expenseSummary = widget.section == 'expenses'
+          ? await widget.apiService.getExpenseSummary()
+          : const <String, dynamic>{};
       if (!mounted) return;
       setState(() {
         _items = items;
+        _expenseSummary = expenseSummary;
         _isLoading = false;
       });
     } on ApiException catch (error) {
@@ -84,6 +89,8 @@ class _ManagementListScreenState extends State<ManagementListScreen> {
       'reservations' => 'Bookings',
       'housekeeping' => 'Housekeeping',
       'maintenance' => 'Maintenance',
+      'expenses' => 'Expenses',
+      'expense-categories' => 'Expense categories',
       _ => 'Management',
     };
   }
@@ -141,11 +148,17 @@ class _ManagementListScreenState extends State<ManagementListScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          cancelReservation ? 'Cancel this reservation?' : 'Delete record?',
+          cancelReservation
+              ? 'Cancel this reservation?'
+              : targetSection == 'expenses'
+              ? 'Void this expense?'
+              : 'Delete record?',
         ),
         content: Text(
           cancelReservation
               ? 'The reservation will be cancelled.'
+              : targetSection == 'expenses'
+              ? 'This expense will be voided and excluded from spending totals.'
               : 'This action cannot be undone.',
         ),
         actions: [
@@ -155,7 +168,13 @@ class _ManagementListScreenState extends State<ManagementListScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(cancelReservation ? 'Cancel booking' : 'Delete'),
+            child: Text(
+              cancelReservation
+                  ? 'Cancel booking'
+                  : targetSection == 'expenses'
+                  ? 'Void expense'
+                  : 'Delete',
+            ),
           ),
         ],
       ),
@@ -198,6 +217,8 @@ class _ManagementListScreenState extends State<ManagementListScreen> {
       'reservations' => 'reservation_id',
       'housekeeping' => 'task_id',
       'maintenance' => 'maintenance_id',
+      'expenses' => 'expense_id',
+      'expense-categories' => 'category_id',
       _ => 'id',
     };
   }
@@ -258,6 +279,22 @@ class _ManagementListScreenState extends State<ManagementListScreen> {
             ),
           ),
           const SizedBox(height: 16),
+          if (widget.section == 'expenses') ...[
+            Card(
+              margin: const EdgeInsets.only(bottom: 16),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  child: Icon(Icons.payments_outlined),
+                ),
+                title: Text(
+                  '₱${_asDouble(_expenseSummary['total']).toStringAsFixed(2)} recorded',
+                ),
+                subtitle: Text(
+                  '${_asInt(_expenseSummary['expense_count'])} active expense records',
+                ),
+              ),
+            ),
+          ],
           if (!widget.maintenanceRole) ...[
             Align(
               alignment: Alignment.centerLeft,
@@ -296,6 +333,7 @@ class _ManagementListScreenState extends State<ManagementListScreen> {
                 ),
                 onReservationAction: (action) =>
                     _reservationAction(item, action),
+                onPayment: () => _recordPayment(item),
               ),
             ),
           if (_items.length >= 50)
@@ -309,6 +347,119 @@ class _ManagementListScreenState extends State<ManagementListScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _recordPayment(Map<String, dynamic> item) async {
+    final reservationId = int.tryParse('${item['reservation_id']}');
+    if (reservationId == null) {
+      _showMessage('Could not identify this reservation.');
+      return;
+    }
+    final amountController = TextEditingController();
+    var method = 'CASH';
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Record guest payment'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Remaining balance: ₱${_asDouble(item['balance']).toStringAsFixed(2)}',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amountController,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Amount received',
+                  prefixText: '₱ ',
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: method,
+                decoration: const InputDecoration(labelText: 'Payment method'),
+                items: const [
+                  DropdownMenuItem(value: 'CASH', child: Text('Cash')),
+                  DropdownMenuItem(
+                    value: 'BANK_TRANSFER',
+                    child: Text('Bank transfer'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'CREDIT_CARD',
+                    child: Text('Credit card'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'DEBIT_CARD',
+                    child: Text('Debit card'),
+                  ),
+                  DropdownMenuItem(value: 'GCASH', child: Text('GCash')),
+                  DropdownMenuItem(value: 'MAYA', child: Text('Maya')),
+                  DropdownMenuItem(value: 'OTHER', child: Text('Other')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setDialogState(() => method = value);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                (amountController.text.trim(), method),
+              ),
+              child: const Text('Save payment'),
+            ),
+          ],
+        ),
+      ),
+    );
+    amountController.dispose();
+    if (result == null || !mounted) return;
+    final amount = double.tryParse(result.$1);
+    if (amount == null || !amount.isFinite || amount <= 0) {
+      _showMessage('Enter a valid payment amount greater than zero.');
+      return;
+    }
+    try {
+      await widget.apiService.recordReservationPayment(
+        reservationId,
+        amount: result.$1,
+        paymentMethod: result.$2,
+      );
+      if (mounted) await _load();
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        await widget.onUnauthorized();
+        return;
+      }
+      _showMessage(error.message);
+    } catch (error) {
+      _showMessage('Unable to record payment: $error');
+    }
+  }
+
+  static int _asInt(dynamic value) {
+    if (value is num) return value.toInt();
+    return int.tryParse('$value') ?? 0;
+  }
+
+  static double _asDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse('$value') ?? 0;
   }
 
   List<Widget> _locationCards() {
@@ -400,6 +551,7 @@ class _ManagementCard extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onReservationAction,
+    required this.onPayment,
   });
 
   final String section;
@@ -408,6 +560,7 @@ class _ManagementCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final ValueChanged<String> onReservationAction;
+  final VoidCallback onPayment;
 
   String _value(String key) => '${item[key] ?? ''}'.trim();
 
@@ -422,6 +575,8 @@ class _ManagementCard extends StatelessWidget {
       'reservations' => '${_value('first_name')} ${_value('last_name')}'.trim(),
       'housekeeping' => 'Room ${_value('room_number')}',
       'maintenance' => 'Room ${_value('room_number')}',
+      'expenses' => _value('expense_title'),
+      'expense-categories' => _value('category_name'),
       _ => 'Record',
     };
 
@@ -430,6 +585,9 @@ class _ManagementCard extends StatelessWidget {
       'reservations' => _value('reservation_status'),
       'housekeeping' => _value('task_status'),
       'maintenance' => _value('maintenance_status'),
+      'expenses' => _value('expense_status'),
+      'expense-categories' =>
+        _value('is_active') == '1' ? 'ACTIVE' : 'INACTIVE',
       _ => '',
     };
 
@@ -466,6 +624,9 @@ class _ManagementCard extends StatelessWidget {
         if (_value('room_number').isNotEmpty) 'Room ${_value('room_number')}',
         _value('check_in_date'),
         _value('check_out_date'),
+        'Total ₱${_value('total_amount')}',
+        'Paid ₱${_value('amount_paid')}',
+        'Due ₱${_value('balance')}',
       ].where((value) => value.isNotEmpty).join(' • '),
       'housekeeping' => [
         _value('task_type'),
@@ -476,6 +637,18 @@ class _ManagementCard extends StatelessWidget {
         _value('priority'),
         _value('description'),
         '${_value('staff_first_name')} ${_value('staff_last_name')}'.trim(),
+      ].where((value) => value.isNotEmpty).join(' • '),
+      'expenses' => [
+        _value('category_name'),
+        _value('expense_date'),
+        if (_value('amount').isNotEmpty) '₱${_value('amount')}',
+        _value('vendor'),
+        _value('payment_method').replaceAll('_', ' '),
+      ].where((value) => value.isNotEmpty).join(' • '),
+      'expense-categories' => [
+        if (_value('expense_count').isNotEmpty)
+          '${_value('expense_count')} expense records',
+        _value('description'),
       ].where((value) => value.isNotEmpty).join(' • '),
       _ => '',
     };
@@ -489,6 +662,8 @@ class _ManagementCard extends StatelessWidget {
       'reservations' => Icons.event_note_outlined,
       'housekeeping' => Icons.cleaning_services_outlined,
       'maintenance' => Icons.handyman_outlined,
+      'expenses' => Icons.receipt_long_outlined,
+      'expense-categories' => Icons.category_outlined,
       _ => Icons.folder_outlined,
     };
 
@@ -500,6 +675,11 @@ class _ManagementCard extends StatelessWidget {
         section == 'reservations' && reservationStatus == 'CONFIRMED';
     final canCheckOut =
         section == 'reservations' && reservationStatus == 'CHECKED_IN';
+    final canRecordPayment =
+        section == 'reservations' &&
+        double.tryParse(_value('balance')) != null &&
+        (double.tryParse(_value('balance')) ?? 0) > 0 &&
+        reservationStatus != 'CANCELLED';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -531,8 +711,10 @@ class _ManagementCard extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.only(left: 12, right: 12, bottom: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 4,
+              runSpacing: 0,
               children: [
                 if (canCheckIn)
                   TextButton.icon(
@@ -546,6 +728,12 @@ class _ManagementCard extends StatelessWidget {
                     icon: const Icon(Icons.logout),
                     label: const Text('Check out'),
                   ),
+                if (canRecordPayment)
+                  TextButton.icon(
+                    onPressed: onPayment,
+                    icon: const Icon(Icons.payments_outlined),
+                    label: const Text('Payment'),
+                  ),
                 if (!maintenanceRole || section == 'housekeeping' || section == 'maintenance')
                   IconButton(
                     tooltip: maintenanceRole ? 'Update task status' : 'Edit',
@@ -554,7 +742,11 @@ class _ManagementCard extends StatelessWidget {
                   ),
                 if (!maintenanceRole && (section != 'reservations' || canCancel))
                   IconButton(
-                    tooltip: canCancel ? 'Cancel reservation' : 'Delete',
+                    tooltip: canCancel
+                        ? 'Cancel reservation'
+                        : section == 'expenses'
+                        ? 'Void expense'
+                        : 'Delete',
                     onPressed: onDelete,
                     icon: Icon(
                       canCancel

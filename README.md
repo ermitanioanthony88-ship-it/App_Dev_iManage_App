@@ -36,6 +36,7 @@ Paginated list responses put `page`, `per_page`, `total`, and `pages` in `meta` 
 | POST | `/api/auth/register` | Register a new property and its Admin account |
 | GET | `/api/auth/me` | Current user and property |
 | POST | `/api/auth/logout` | Revoke the current bearer token |
+| POST, PUT, PATCH | `/api/profile` | Update the current user's contact details and optional profile photo |
 | GET | `/api/dashboard` | Room counts, bookings, guests, monthly revenue, recent reservations |
 | GET | `/api/locations` | Buildings and floors for room forms |
 | GET, POST | `/api/buildings` | List or create buildings |
@@ -57,14 +58,20 @@ Paginated list responses put `page`, `per_page`, `total`, and `pages` in `meta` 
 | POST | `/api/reservations/{id}/cancel` | Cancel a pending or confirmed reservation |
 | POST | `/api/reservations/{id}/check-in` | Check in a confirmed reservation |
 | POST | `/api/reservations/{id}/check-out` | Check out a checked-in reservation |
+| POST | `/api/reservations/{id}/payments` | Record a partial or full guest payment |
 | GET, POST | `/api/housekeeping` | List or create housekeeping tasks |
 | GET, PUT, PATCH, DELETE | `/api/housekeeping/{id}` | Read, update, or delete a task |
 | GET, POST | `/api/maintenance` | List or create maintenance requests |
 | GET, PUT, PATCH, DELETE | `/api/maintenance/{id}` | Read, update, or delete a request |
+| GET, POST | `/api/expense-categories` | List or create expense categories |
+| GET, PUT, PATCH, DELETE | `/api/expense-categories/{id}` | Read, update, or delete a category |
+| GET, POST | `/api/expenses` | List or record expenses |
+| GET | `/api/expenses/summary` | All-time recorded expense count and total |
+| GET, PUT, PATCH, DELETE | `/api/expenses/{id}` | Read, update, or void an expense |
 | GET | `/api/settings` | Property profile and key/value settings |
 | PUT, PATCH | `/api/settings` | Update property profile and optional `settings` map |
 
-List endpoints accept `page` and `per_page`; reservation lists also accept `status`, `from`, and `to`, while housekeeping and maintenance lists accept `status`. Create/update bodies use the database field names (for example `room_type_id`, `check_in_date`, `check_out_date`, `unit_id`, and `number_of_adults`). Reservation creation uses a single rentable `unit_id`, and the server checks overlapping reservations and availability blocks transactionally.
+List endpoints accept `page` and `per_page`; reservation lists also accept `status`, `from`, and `to`, while housekeeping and maintenance lists accept `status`. Create/update bodies use the database field names (for example `room_type_id`, `check_in_date`, `check_out_date`, `unit_id`, and `number_of_adults`). Reservation creation uses a single rentable `unit_id`, and the server checks overlapping reservations and availability blocks transactionally. It also accepts `initial_payment_amount` and `initial_payment_method`; later payments use the reservation payment endpoint and cannot exceed its remaining balance. Expense records can be voided but not hard-deleted. Profile-photo updates use multipart form data and accept JPG, PNG, or WebP images up to 2 MB.
 
 Every registration creates a separate property and an ADMIN account. Resource and guest records are scoped to the authenticated user's property. The mobile app stores one active bearer token, so only one account is signed in on the app at a time; signing out clears that session.
 
