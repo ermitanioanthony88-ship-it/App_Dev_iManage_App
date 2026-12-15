@@ -7,11 +7,50 @@ class ReservationController extends Controller {
     public function create(): void { $u=$this->requireAuth();$m=new Reservation();$guests=$m->guests($u['property_id']);$units=$m->units($u['property_id']);$this->view('reservations/form',compact('guests','units')); }
     public function store(): void {
         $u=$this->requireAuth();$this->post();
+        $data=[
+            'guest_id'=>(int)($_POST['guest_id']??0),
+            'unit_id'=>(int)($_POST['unit_id']??0),
+            'check_in_date'=>trim((string)($_POST['check_in_date']??'')),
+            'check_out_date'=>trim((string)($_POST['check_out_date']??'')),
+            'number_of_adults'=>(int)($_POST['number_of_adults']??1),
+            'number_of_children'=>(int)($_POST['number_of_children']??0),
+            'assigned_rate'=>trim((string)($_POST['assigned_rate']??'')),
+            'rate_duration'=>(string)($_POST['rate_duration']??'DAILY'),
+            'total_amount'=>trim((string)($_POST['total_amount']??'')),
+            'booking_source'=>(string)($_POST['booking_source']??'WALK_IN'),
+            'special_requests'=>trim((string)($_POST['special_requests']??'')),
+        ];
+        $errors=[];
+        if($data['guest_id']<1) $errors['guest_id']='Choose a guest.';
+        if($data['unit_id']<1) $errors['unit_id']='Choose an available room or unit.';
+        $checkIn=strtotime($data['check_in_date']);
+        $checkOut=strtotime($data['check_out_date']);
+        if($checkIn===false) $errors['check_in_date']='Enter a valid check-in date.';
+        if($checkOut===false) $errors['check_out_date']='Enter a valid check-out date.';
+        elseif($checkIn!==false&&$checkOut<=$checkIn) $errors['check_out_date']='Check-out must be after check-in.';
+        if($data['number_of_adults']<1) $errors['number_of_adults']='At least one adult or occupant is required.';
+        if($data['number_of_children']<0) $errors['number_of_children']='Children cannot be less than zero.';
+        if(!is_numeric($data['assigned_rate'])||(float)$data['assigned_rate']<0) $errors['assigned_rate']='Enter a valid non-negative rate.';
+        if(!is_numeric($data['total_amount'])||(float)$data['total_amount']<0) $errors['total_amount']='Enter a valid non-negative total.';
+        if(!in_array($data['rate_duration'],['HOURLY','DAILY','WEEKLY','MONTHLY','YEARLY'],true)) $errors['rate_duration']='Choose a valid rate duration.';
+        if(!in_array($data['booking_source'],['WALK_IN','PHONE','WEBSITE','ONLINE_PLATFORM','AGENT','OTHER'],true)) $errors['booking_source']='Choose a valid booking source.';
+        if($errors) validation_redirect($errors,'/reservations/create');
         try {
-            $d=$_POST;$d['property_id']=$u['property_id'];
-            if(strtotime($d['check_out_date']??'')<=strtotime($d['check_in_date']??'')) throw new \RuntimeException('Checkout must be after check-in.');
+            $d=$data;$d['property_id']=$u['property_id'];
             (new Reservation())->create($d,$u['user_id']);flash('success','Reservation confirmed.');
-        } catch(\Throwable $e){flash('error',$e instanceof \RuntimeException?$e->getMessage():'Could not create reservation. Check the selected guest, unit and dates.');}
+        } catch(\RuntimeException $e){
+            $message=$e->getMessage();
+            if(stripos($message,'guest')!==false) $errors=['guest_id'=>$message];
+            elseif(stripos($message,'unit')!==false||stripos($message,'room')!==false) $errors=['unit_id'=>$message];
+            elseif(stripos($message,'date')!==false||stripos($message,'available')!==false) $errors=['check_in_date'=>$message,'check_out_date'=>$message];
+            else { error_log('Reservation creation failed: '.$message); flash('error','Could not create the reservation. Please check the details and try again.'); remember_old(); redirect('/reservations/create'); }
+            validation_redirect($errors,'/reservations/create');
+        } catch(\Throwable $e){
+            error_log('Reservation creation failed: '.$e->getMessage());
+            flash('error','Could not create the reservation. Please check the details and try again.');
+            remember_old();
+            redirect('/reservations/create');
+        }
         redirect('/reservations');
     }
     public function cancel(): void { $u=$this->requireAuth();$this->post();(new Reservation())->cancel((int)$_POST['reservation_id'],$u['property_id']);flash('success','Reservation cancelled if it was still pending or confirmed.');redirect('/reservations'); }

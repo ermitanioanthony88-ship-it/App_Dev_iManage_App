@@ -1,4 +1,79 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const fieldForError = (form, name) => {
+    const fields = Array.from(form.querySelectorAll('input,select,textarea,[data-error-control]'));
+    return fields.find(field => field.dataset.errorControl && field.dataset.errorField === name)
+      || fields.find(field => (field.dataset.errorField || field.name) === name);
+  };
+  const addDescribedBy = (field, id) => {
+    const ids = new Set((field.dataset.originalDescribedBy || field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+    field.dataset.originalDescribedBy = Array.from(ids).join(' ');
+    ids.add(id);
+    field.setAttribute('aria-describedby', Array.from(ids).join(' '));
+    field.setAttribute('aria-invalid', 'true');
+  };
+  const showFieldError = (field, message) => {
+    const form = field.form;
+    const name = field.dataset.errorField || field.name || field.id;
+    if (!form || !name) return;
+    let error = Array.from(form.querySelectorAll('[data-field-error]')).find(item => item.dataset.fieldError === name);
+    if (!error) {
+      error = document.createElement('small');
+      error.className = 'field-error';
+      error.id = `field-error-${name.replace(/[^a-zA-Z0-9_-]/g, '-')}-${Math.random().toString(36).slice(2, 7)}`;
+      error.dataset.fieldError = name;
+      error.setAttribute('role', 'alert');
+      const locationPicker = field.closest('[data-location-picker]');
+      if (locationPicker) {
+        locationPicker.insertAdjacentElement('afterend', error);
+      } else {
+        const label = field.closest('label');
+        const group = field.closest('.phone-field-group, .country-field, .location-field');
+        (group || label || field).append(error);
+      }
+    }
+    error.textContent = message;
+    error.hidden = false;
+    const locationTrigger = field.closest('[data-location-picker]')?.querySelector('[data-location-trigger]');
+    addDescribedBy(locationTrigger || field, error.id);
+  };
+  const clearFieldError = field => {
+    const form = field.form;
+    const name = field.dataset.errorField || field.name || field.id;
+    if (!form || !name) return;
+    const error = Array.from(form.querySelectorAll('[data-field-error]')).find(item => item.dataset.fieldError === name);
+    if (error) error.remove();
+    const locationTrigger = field.closest('[data-location-picker]')?.querySelector('[data-location-trigger]');
+    const control = locationTrigger || field;
+    const original = (control.dataset.originalDescribedBy || '').split(/\s+/).filter(Boolean);
+    if (original.length) control.setAttribute('aria-describedby', original.join(' '));
+    else control.removeAttribute('aria-describedby');
+    delete control.dataset.originalDescribedBy;
+    control.removeAttribute('aria-invalid');
+  };
+  document.querySelectorAll('form').forEach(form => {
+    form.querySelectorAll('[data-field-error]').forEach(error => {
+      const field = fieldForError(form, error.dataset.fieldError);
+      if (field) addDescribedBy(field, error.id);
+    });
+    form.addEventListener('invalid', event => {
+      const field = event.target;
+      if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement)) return;
+      event.preventDefault();
+      showFieldError(field, field.validationMessage || 'Check this field and try again.');
+    }, true);
+    form.addEventListener('input', event => {
+      const field = event.target;
+      if ((field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) && field.checkValidity()) {
+        clearFieldError(field);
+      }
+    });
+    form.addEventListener('change', event => {
+      const field = event.target;
+      if ((field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) && field.checkValidity()) {
+        clearFieldError(field);
+      }
+    });
+  });
   document.querySelectorAll('[data-password-toggle]').forEach(button => {
     button.addEventListener('click', () => {
       const field = button.closest('.password-field');
@@ -45,6 +120,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const locationSelects = ['province', 'city', 'barangay'].map(level =>
       registrationForm.querySelector(`[data-location-select="${level}"]`)
     );
+    const oldProvince = registrationForm.dataset.oldProvince || '';
+    const oldCity = registrationForm.dataset.oldCity || '';
+    const oldBarangay = registrationForm.dataset.oldBarangay || '';
     const manualInputs = ['province', 'city', 'barangay'].map(level =>
       registrationForm.querySelector(`[data-location-manual="${level}"]`)
     );
@@ -122,6 +200,19 @@ document.addEventListener('DOMContentLoaded', () => {
       updatePhoneValue();
       countryInput.dispatchEvent(new Event('change', {bubbles: true}));
     };
+    const oldCountry = registrationForm.dataset.oldCountry || '';
+    const oldDialCode = registrationForm.dataset.oldDialCode || '';
+    if (oldCountry && countryChoice) {
+      const optionExists = Array.from(countryChoice.options).some(option => option.value === oldCountry);
+      if (!optionExists) {
+        countryChoice.value = 'OTHER';
+        if (otherCountry) otherCountry.value = oldCountry;
+      }
+    }
+    if (otherDialCode && oldDialCode) otherDialCode.value = oldDialCode;
+    if (phoneInput && registrationForm.dataset.oldPhone) {
+      phoneInput.value = registrationForm.dataset.oldPhone;
+    }
     countryChoice?.addEventListener('change', updateCountry);
     otherCountry?.addEventListener('input', () => {
       countryInput.value = otherCountry.value.trim();
@@ -140,7 +231,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const formattedNumber = formatPhoneNumber(combined);
       const digitsToCursor = Math.min(before.length + incomingDigits.length, combined.length);
       phoneInput.value = formattedNumber;
-      updatePhoneValue();
+      updateCountry();
       let cursor = 0;
       let digitCount = 0;
       while (cursor < formattedNumber.length && digitCount < digitsToCursor) {
@@ -360,6 +451,20 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const data = await loadLocationDatabase();
         setOptions(provinceSelect, 'Choose a province', data.provinces);
+        if (oldProvince) {
+          provinceSelect.value = oldProvince;
+          if (provinceSelect.value) {
+            provinceSelect.dispatchEvent(new Event('change', {bubbles: true}));
+            if (oldCity) {
+              citySelect.value = oldCity;
+              if (citySelect.value) {
+                citySelect.dispatchEvent(new Event('change', {bubbles: true}));
+                if (oldBarangay) barangaySelect.value = oldBarangay;
+                updateLocationPicker(barangaySelect);
+              }
+            }
+          }
+        }
         setLocationStatus('Choose a province to load its cities and municipalities.');
       } catch (error) {
         enableManualLocation('The local Philippine location database could not be loaded. Enter the location details manually.');
@@ -480,6 +585,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const confirmation = accountPanel && accountPanel.querySelector('[name="password_confirmation"]');
     const checkPasswordMatch = () => {
       if (password && confirmation) confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value ? 'Passwords do not match.' : '');
+      if (confirmation && confirmation.checkValidity()) clearFieldError(confirmation);
     };
     if (password && confirmation) {
       password.addEventListener('input', checkPasswordMatch);
@@ -499,7 +605,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const form = confirmation.form;
     const password = form && form.querySelector('[data-password-input]');
     if (!password) return;
-    const checkMatch = () => confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value ? 'Passwords do not match.' : '');
+    const checkMatch = () => {
+      confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value ? 'Passwords do not match.' : '');
+      if (confirmation.checkValidity()) clearFieldError(confirmation);
+    };
     password.addEventListener('input', checkMatch);
     confirmation.addEventListener('input', checkMatch);
   });

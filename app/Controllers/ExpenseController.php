@@ -60,12 +60,12 @@ final class ExpenseController extends Controller
                 'reference_number' => $this->input('reference_number'),
             ];
             $errors = [];
-            if ($data['category_id'] < 1) $errors[] = 'Choose a category.';
-            if ($data['expense_title'] === '') $errors[] = 'Expense title is required.';
-            if (!is_numeric($data['amount']) || (float)$data['amount'] <= 0) $errors[] = 'Amount must be greater than zero.';
+            if ($data['category_id'] < 1) $errors['category_id'] = 'Choose a category.';
+            if ($data['expense_title'] === '') $errors['expense_title'] = 'Expense title is required.';
+            if (!is_numeric($data['amount']) || (float)$data['amount'] <= 0) $errors['amount'] = 'Amount must be greater than zero.';
             $date = \DateTime::createFromFormat('Y-m-d', $data['expense_date']);
-            if (!$date || $date->format('Y-m-d') !== $data['expense_date']) $errors[] = 'Enter a valid expense date.';
-            if (!in_array($data['payment_method'], self::METHODS, true)) $errors[] = 'Invalid payment method.';
+            if (!$date || $date->format('Y-m-d') !== $data['expense_date']) $errors['expense_date'] = 'Enter a valid expense date.';
+            if (!in_array($data['payment_method'], self::METHODS, true)) $errors['payment_method'] = 'Choose a valid payment method.';
 
             if (!$errors) {
                 try {
@@ -79,13 +79,13 @@ final class ExpenseController extends Controller
                     Security::redirect('/expenses');
                 } catch (\Throwable $e) {
                     error_log($e->getMessage());
-                    $errors[] = 'Unable to save expense. Verify the selected category and try again.';
+                    $errors['category_id'] = 'Unable to save the expense. Check the selected category and try again.';
                 }
             }
-            $this->view('expenses/form', ['title' => $expense ? 'Edit expense' : 'Add expense', 'expense' => array_merge($expense ?? [], $data), 'categories' => $categories, 'errors' => $errors]);
+            $this->view('expenses/form', ['title' => $expense ? 'Edit expense' : 'Add expense', 'expense' => array_merge($expense ?? [], $data), 'categories' => $categories, 'fieldErrors' => $errors]);
             return;
         }
-        $this->view('expenses/form', ['title' => $expense ? 'Edit expense' : 'Add expense', 'expense' => $expense ?? [], 'categories' => $categories, 'errors' => []]);
+        $this->view('expenses/form', ['title' => $expense ? 'Edit expense' : 'Add expense', 'expense' => $expense ?? [], 'categories' => $categories, 'fieldErrors' => []]);
     }
 
     public function delete(): void

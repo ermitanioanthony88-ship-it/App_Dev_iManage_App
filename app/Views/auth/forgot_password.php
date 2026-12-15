@@ -35,6 +35,7 @@
             <?= csrf_field() ?>
             <label>Six-digit verification code
               <input name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="••••••" class="otp-input" aria-describedby="otpHelp">
+              <?= field_error('code', $fieldErrors) ?>
             </label>
             <p class="settings-hint otp-hint" id="otpHelp">Enter the 6-digit code from your email. The code expires in 10 minutes.</p>
             <button class="btn primary full auth-submit" type="submit">Verify email</button>
@@ -53,9 +54,11 @@
             <label>New password
               <span class="password-field"><input type="password" name="password" required minlength="10" maxlength="255" autocomplete="new-password" data-password-input><button class="password-toggle" type="button" data-password-toggle aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle><path class="eye-slash" d="m4 4 16 16"></path></svg></button></span>
               <small class="settings-hint">Use at least 10 characters.</small>
+              <?= field_error('password', $fieldErrors) ?>
             </label>
             <label>Confirm new password
               <span class="password-field"><input type="password" name="password_confirmation" required minlength="10" maxlength="255" autocomplete="new-password" data-password-confirmation><button class="password-toggle" type="button" data-password-toggle aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle><path class="eye-slash" d="m4 4 16 16"></path></svg></button></span>
+              <?= field_error('password_confirmation', $fieldErrors) ?>
             </label>
             <button class="btn primary full auth-submit" type="submit">Save new password</button>
           </form>
@@ -63,7 +66,8 @@
           <form method="post" action="<?= url('/forgot-password') ?>" class="auth-form">
             <?= csrf_field() ?>
             <label>Email address
-              <input type="email" name="email" required maxlength="150" autocomplete="email" autofocus placeholder="you@example.com">
+              <input type="email" name="email" required maxlength="150" autocomplete="email" autofocus placeholder="you@example.com" value="<?= old('email', $email ?? '') ?>">
+              <?= field_error('email', $fieldErrors) ?>
             </label>
             <button class="btn primary full auth-submit" type="submit">Send verification code</button>
           </form>
@@ -73,6 +77,7 @@
       <p class="auth-foot">For your security, codes expire and can only be used once.</p>
     </section>
   </main>
-  <script src="<?= url('assets/app.js?v=20261215-3') ?>"></script>
+  <?php clear_old(); ?>
+  <script src="<?= url('assets/app.js?v=20261215-4') ?>"></script>
 </body>
 </html>

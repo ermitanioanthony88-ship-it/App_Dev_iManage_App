@@ -3,6 +3,10 @@ namespace App\Core;
 
 abstract class Controller {
     protected function view(string $name, array $data = [], bool $layout = true): void {
+        if (!array_key_exists('fieldErrors', $data)) {
+            $data['fieldErrors'] = $_SESSION['_field_errors'] ?? [];
+        }
+        unset($_SESSION['_field_errors']);
         extract($data);
         $viewFile = dirname(__DIR__) . '/Views/' . $name . '.php';
         if (!is_file($viewFile)) throw new \RuntimeException("View not found: {$name}");

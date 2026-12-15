@@ -8,12 +8,14 @@ class ManagementListScreen extends StatefulWidget {
     required this.section,
     required this.apiService,
     required this.onUnauthorized,
+    this.maintenanceRole = false,
     super.key,
   });
 
   final String section;
   final ApiService apiService;
   final Future<void> Function() onUnauthorized;
+  final bool maintenanceRole;
 
   @override
   State<ManagementListScreen> createState() => _ManagementListScreenState();
@@ -124,6 +126,7 @@ class _ManagementListScreenState extends State<ManagementListScreen> {
       apiService: widget.apiService,
       section: section ?? widget.section,
       record: item,
+      maintenanceRole: widget.maintenanceRole,
     );
     if (saved && mounted) await _load();
   }
@@ -255,17 +258,19 @@ class _ManagementListScreenState extends State<ManagementListScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.icon(
-              onPressed: _addRecord,
-              icon: const Icon(Icons.add),
-              label: Text(
-                widget.section == 'locations' ? 'Add location' : 'Add',
+          if (!widget.maintenanceRole) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                onPressed: _addRecord,
+                icon: const Icon(Icons.add),
+                label: Text(
+                  widget.section == 'locations' ? 'Add location' : 'Add',
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+          ],
           if (_items.isEmpty)
             const Card(
               child: Padding(
@@ -283,6 +288,7 @@ class _ManagementListScreenState extends State<ManagementListScreen> {
               (item) => _ManagementCard(
                 section: widget.section,
                 item: item,
+                maintenanceRole: widget.maintenanceRole,
                 onEdit: () => _editRecord(item),
                 onDelete: () => _deleteRecord(
                   item,
@@ -390,6 +396,7 @@ class _ManagementCard extends StatelessWidget {
   const _ManagementCard({
     required this.section,
     required this.item,
+    required this.maintenanceRole,
     required this.onEdit,
     required this.onDelete,
     required this.onReservationAction,
@@ -397,6 +404,7 @@ class _ManagementCard extends StatelessWidget {
 
   final String section;
   final Map<String, dynamic> item;
+  final bool maintenanceRole;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final ValueChanged<String> onReservationAction;
@@ -538,12 +546,13 @@ class _ManagementCard extends StatelessWidget {
                     icon: const Icon(Icons.logout),
                     label: const Text('Check out'),
                   ),
-                IconButton(
-                  tooltip: 'Edit',
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined),
-                ),
-                if (section != 'reservations' || canCancel)
+                if (!maintenanceRole || section == 'housekeeping' || section == 'maintenance')
+                  IconButton(
+                    tooltip: maintenanceRole ? 'Update task status' : 'Edit',
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit_outlined),
+                  ),
+                if (!maintenanceRole && (section != 'reservations' || canCancel))
                   IconButton(
                     tooltip: canCancel ? 'Cancel reservation' : 'Delete',
                     onPressed: onDelete,

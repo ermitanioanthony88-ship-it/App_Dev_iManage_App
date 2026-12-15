@@ -13,7 +13,7 @@ class AuthController extends Controller {
         $login=trim($_POST['login']??''); $password=$_POST['password']??'';
         $user=(new User())->findByLogin($login);
         if(!$user || !password_verify($password,$user['password_hash']) || $user['account_status']!=='ACTIVE') {
-            flash('error','Invalid credentials or inactive account.'); redirect('/login');
+            validation_redirect(['login'=>'Username/email or password is incorrect.'],'/login');
         }
         session_regenerate_id(true);
         $_SESSION['user']=['user_id'=>(int)$user['user_id'],'property_id'=>(int)$user['property_id'],'role'=>$user['role_name'],'name'=>$user['first_name'].' '.$user['last_name'],'email'=>$user['email'],'phone'=>$user['phone'],'profile_photo'=>$user['profile_photo']??null,'property_name'=>$user['property_name']];
@@ -30,10 +30,41 @@ class AuthController extends Controller {
         foreach(['property_name','property_type','property_email','property_phone','city','province','barangay','country','address','first_name','last_name','username','email'] as $field) {
             $d[$field]=trim((string)($d[$field]??''));
         }
-        foreach(['property_name','property_type','property_email','property_phone','city','province','barangay','country','address','first_name','last_name','username','email','password'] as $f) if(trim((string)($d[$f]??''))==='') { flash('error','Please complete all required property and account fields.'); redirect('/register'); }
-        if(!filter_var($d['property_email'],FILTER_VALIDATE_EMAIL)||!filter_var($d['email'],FILTER_VALIDATE_EMAIL)||strlen($d['password'])<10) { flash('error','Enter valid property and administrator emails, and a password with at least 10 characters.'); redirect('/register'); }
-        if(!in_array($d['property_type'],['HOTEL','DORMITORY','PENSION_HOUSE','BOARDING_HOUSE','RENTAL_SPACE','OTHER'],true)) { flash('error','Choose a valid property type.'); redirect('/register'); }
-        if(($d['password']??'')!==($d['password_confirmation']??'')) { flash('error','Passwords do not match.'); redirect('/register'); }
+        $requiredLabels=[
+            'property_name'=>'Property name',
+            'property_type'=>'Property type',
+            'property_email'=>'Property email',
+            'property_phone'=>'Contact number',
+            'city'=>'City or municipality',
+            'province'=>'Province',
+            'barangay'=>'Barangay',
+            'country'=>'Country',
+            'address'=>'Street address',
+            'first_name'=>'First name',
+            'last_name'=>'Last name',
+            'username'=>'Username',
+            'email'=>'Administrator email',
+            'password'=>'Password',
+            'password_confirmation'=>'Password confirmation',
+        ];
+        $errors=[];
+        foreach($requiredLabels as $field=>$label) {
+            if(trim((string)($d[$field]??''))==='') $errors[$field]=$label.' is required.';
+        }
+        if($errors) validation_redirect($errors,'/register');
+        if(!filter_var($d['property_email'],FILTER_VALIDATE_EMAIL)) $errors['property_email']='Enter a valid property email address.';
+        if(!filter_var($d['email'],FILTER_VALIDATE_EMAIL)) $errors['email']='Enter a valid administrator email address.';
+        if(strlen($d['password'])<10) $errors['password']='Use at least 10 characters.';
+        if($errors) validation_redirect($errors,'/register');
+        if(!in_array($d['property_type'],['HOTEL','DORMITORY','PENSION_HOUSE','BOARDING_HOUSE','RENTAL_SPACE','OTHER'],true)) {
+            validation_redirect(['property_type'=>'Choose a valid property type.'],'/register');
+        }
+        if(($d['password']??'')!==($d['password_confirmation']??'')) {
+            validation_redirect(['password_confirmation'=>'Passwords do not match.'],'/register');
+        }
+        if(!preg_match('/^\+[1-9]\d{6,14}$/',(string)$d['property_phone'])) {
+            validation_redirect(['property_phone'=>'Enter a valid phone number with its country calling code.'],'/register');
+        }
         $d['address']=$d['address'].', '.$d['barangay'];
         $db=Database::connection(); $db->beginTransaction();
         try {
@@ -48,7 +79,15 @@ class AuthController extends Controller {
             redirect('/');
         } catch(\Throwable $e) {
             if($db->inTransaction())$db->rollBack();
-            flash('error','Registration failed. Check that the username/email is not already used and that your database is imported.');
+            error_log('Property registration failed: '.$e->getMessage());
+            if($e instanceof \PDOException && str_starts_with((string)$e->getCode(),'23')) {
+                validation_redirect([
+                    'username'=>'Check that this username is not already in use.',
+                    'email'=>'Check that this email address is not already in use.',
+                ],'/register');
+            }
+            flash('error','Registration could not be completed. Please try again.');
+            remember_old();
             redirect('/register');
         }
     }
@@ -69,8 +108,7 @@ class AuthController extends Controller {
         $this->post();
         $email=strtolower(trim((string)($_POST['email']??'')));
         if(!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>150) {
-            flash('error','Enter a valid email address.');
-            redirect('/forgot-password');
+            validation_redirect(['email'=>'Enter a valid email address.'],'/forgot-password');
         }
         $_SESSION['password_reset_email']=$email;
         unset($_SESSION['password_reset_verified_user_id'],$_SESSION['password_reset_verified_until']);
@@ -119,13 +157,11 @@ class AuthController extends Controller {
         $email=(string)($_SESSION['password_reset_email']??'');
         $code=trim((string)($_POST['code']??''));
         if(!preg_match('/^\d{6}$/',$code)) {
-            flash('error','Enter the six-digit verification code.');
-            redirect('/forgot-password');
+            validation_redirect(['code'=>'Enter the six-digit verification code.'],'/forgot-password');
         }
         $user=(new User())->findActiveByEmail($email);
         if(!$user||(new PasswordReset())->verifyCode((int)$user['user_id'],$code)===false) {
-            flash('error','That code is invalid, expired, or has reached its attempt limit. Request a new code and try again.');
-            redirect('/forgot-password');
+            validation_redirect(['code'=>'That code is invalid or expired. Request a new one and try again.'],'/forgot-password');
         }
         $_SESSION['password_reset_verified_user_id']=(int)$user['user_id'];
         $_SESSION['password_reset_verified_until']=time()+600;
@@ -144,8 +180,10 @@ class AuthController extends Controller {
             redirect('/forgot-password');
         }
         if(strlen($password)<10||$password!==$confirmation) {
-            flash('error','Enter matching passwords with at least 10 characters.');
-            redirect('/forgot-password');
+            $errors=[];
+            if(strlen($password)<10) $errors['password']='Use at least 10 characters.';
+            if($password!==$confirmation) $errors['password_confirmation']='Passwords do not match.';
+            validation_redirect($errors,'/forgot-password');
         }
         if(!(new PasswordReset())->resetPassword($userId,password_hash($password,PASSWORD_DEFAULT))) {
             unset($_SESSION['password_reset_verified_user_id'],$_SESSION['password_reset_verified_until'],$_SESSION['password_reset_email'],$_SESSION['password_reset_resend_after']);

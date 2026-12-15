@@ -17,19 +17,24 @@ class SettingsController extends Controller {
         $data['property_name']=trim((string)($data['property_name']??''));
         $data['property_type']=(string)($data['property_type']??'');
         $data['currency']=strtoupper(trim((string)($data['currency']??'')));
+        $data['email']=trim((string)($data['property_email']??''));
+        $data['phone']=trim((string)($data['property_phone']??''));
         if($data['property_name']===''||strlen($data['property_name'])>150) {
-            flash('error','Enter a property name no longer than 150 characters.');redirect('/settings');
+            validation_redirect(['property_name'=>'Enter a property name no longer than 150 characters.'],'/settings');
         }
         if(!in_array($data['property_type'],['HOTEL','DORMITORY','PENSION_HOUSE','BOARDING_HOUSE','RENTAL_SPACE','OTHER'],true)) {
-            flash('error','Choose a valid property type.');redirect('/settings');
+            validation_redirect(['property_type'=>'Choose a valid property type.'],'/settings');
         }
         if(!preg_match('/^[A-Z]{3}$/',$data['currency'])) {
-            flash('error','Currency must be a three-letter code, such as PHP.');redirect('/settings');
+            validation_redirect(['currency'=>'Use a three-letter code, such as PHP.'],'/settings');
         }
         $propertyEmail=trim((string)($data['email']??''));
-        if(($propertyEmail!==''&&!filter_var($propertyEmail,FILTER_VALIDATE_EMAIL))||strlen($propertyEmail)>150||strlen((string)($data['phone']??''))>30) {
-            flash('error','Check the property email and phone number.');redirect('/settings');
+        $errors=[];
+        if($propertyEmail!==''&&(!filter_var($propertyEmail,FILTER_VALIDATE_EMAIL)||strlen($propertyEmail)>150)) {
+            $errors['property_email']='Enter a valid property email address.';
         }
+        if(strlen((string)($data['phone']??''))>30) $errors['property_phone']='Phone number must be 30 characters or fewer.';
+        if($errors) validation_redirect($errors,'/settings');
         (new Property())->update((int)$u['property_id'],$data);
         $_SESSION['user']['property_name']=$data['property_name'];
         flash('success','Property settings saved.');redirect('/settings');
@@ -43,11 +48,14 @@ class SettingsController extends Controller {
         $lastName=trim((string)($_POST['last_name']??''));
         $email=strtolower(trim((string)($_POST['email']??'')));
         $phone=trim((string)($_POST['phone']??''));
-        if($firstName===''||strlen($firstName)>100||$lastName===''||strlen($lastName)>100||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>150||strlen($phone)>30) {
-            flash('error','Check your name, email, and phone number.');redirect('/settings#profile');
-        }
+        $errors=[];
+        if($firstName===''||strlen($firstName)>100) $errors['first_name']='Enter a first name up to 100 characters.';
+        if($lastName===''||strlen($lastName)>100) $errors['last_name']='Enter a last name up to 100 characters.';
+        if(!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>150) $errors['profile_email']='Enter a valid email address.';
+        if(strlen($phone)>30) $errors['profile_phone']='Phone number must be 30 characters or fewer.';
+        if($errors) validation_redirect($errors,'/settings#profile');
         if($userModel->emailInUse($email,(int)$u['user_id'])) {
-            flash('error','That email address is already in use.');redirect('/settings#profile');
+            validation_redirect(['profile_email'=>'That email address is already in use.'],'/settings#profile');
         }
         $photo=$profile['profile_photo'];
         $newPhoto=null;
@@ -63,7 +71,7 @@ class SettingsController extends Controller {
             ]);
             if(!$updated) throw new \RuntimeException('The profile could not be updated.');
         } catch(\InvalidArgumentException $error) {
-            flash('error',$error->getMessage());redirect('/settings#profile');
+            validation_redirect(['profile_photo'=>$error->getMessage()],'/settings#profile');
         } catch(\Throwable $error) {
             if($newPhoto!==null) $this->deleteProfilePhoto($newPhoto);
             error_log('Profile update failed: '.$error->getMessage());

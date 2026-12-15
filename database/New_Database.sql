@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 06, 2026 at 10:33 AM
+-- Generation Time: Dec 14, 2026 at 09:49 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -33,6 +33,29 @@ CREATE TABLE `amenities` (
   `amenity_name` varchar(100) NOT NULL,
   `description` varchar(255) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `api_tokens`
+--
+
+CREATE TABLE `api_tokens` (
+  `token_id` bigint(20) UNSIGNED NOT NULL,
+  `user_id` bigint(20) UNSIGNED NOT NULL,
+  `token_hash` char(64) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `api_tokens`
+--
+
+INSERT INTO `api_tokens` (`token_id`, `user_id`, `token_hash`, `expires_at`, `created_at`) VALUES
+(1, 1, '4337c503a5a370c82bf9af520a857ece3a9794bdc079f61f33bf6b08d9655343', '2027-01-13 08:35:05', '2026-12-14 08:35:05'),
+(2, 1, '90b2211f623e88d6a0c35ab4f067af45d830f3ad9c09ed13087f11b20ee099a8', '2027-01-13 08:39:32', '2026-12-14 08:39:32'),
+(3, 1, 'bebf7908393f664c4a218c71581734f94b65ec5932b8a81e259823ab8598a137', '2027-01-13 08:46:07', '2026-12-14 08:46:07');
 
 -- --------------------------------------------------------
 
@@ -83,6 +106,13 @@ CREATE TABLE `buildings` (
   `description` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- Dumping data for table `buildings`
+--
+
+INSERT INTO `buildings` (`building_id`, `property_id`, `building_name`, `description`) VALUES
+(1, 1, 'B1', 'Main Building');
+
 -- --------------------------------------------------------
 
 --
@@ -104,6 +134,45 @@ CREATE TABLE `charges` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `expenses`
+--
+
+CREATE TABLE `expenses` (
+  `expense_id` bigint(20) UNSIGNED NOT NULL,
+  `property_id` bigint(20) UNSIGNED NOT NULL,
+  `category_id` bigint(20) UNSIGNED NOT NULL,
+  `expense_title` varchar(150) NOT NULL,
+  `description` text DEFAULT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `expense_date` date NOT NULL,
+  `vendor` varchar(150) DEFAULT NULL,
+  `payment_method` enum('CASH','BANK_TRANSFER','CREDIT_CARD','DEBIT_CARD','GCASH','MAYA','OTHER') NOT NULL DEFAULT 'CASH',
+  `reference_number` varchar(100) DEFAULT NULL,
+  `expense_status` enum('RECORDED','VOID') NOT NULL DEFAULT 'RECORDED',
+  `created_by` bigint(20) UNSIGNED DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `expense_categories`
+--
+
+CREATE TABLE `expense_categories` (
+  `category_id` bigint(20) UNSIGNED NOT NULL,
+  `property_id` bigint(20) UNSIGNED NOT NULL,
+  `category_name` varchar(100) NOT NULL,
+  `description` varchar(255) DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `floors`
 --
 
@@ -113,6 +182,15 @@ CREATE TABLE `floors` (
   `floor_name` varchar(50) NOT NULL,
   `floor_number` int(11) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `floors`
+--
+
+INSERT INTO `floors` (`floor_id`, `building_id`, `floor_name`, `floor_number`) VALUES
+(1, 1, 'Ground Floor', 1),
+(2, 1, '2nd Floor', 2),
+(3, 1, 'Rooftop', 3);
 
 -- --------------------------------------------------------
 
@@ -230,6 +308,33 @@ CREATE TABLE `permissions` (
   `description` varchar(255) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- Dumping data for table `permissions`
+--
+
+INSERT INTO `permissions` (`permission_id`, `permission_name`, `description`) VALUES
+(1, 'dashboard.view', 'View the dashboard'),
+(2, 'rooms.view', 'View room information'),
+(3, 'rooms.manage', 'Create, update and delete rooms'),
+(4, 'room_types.view', 'View room types'),
+(5, 'room_types.manage', 'Manage room types'),
+(6, 'units.view', 'View rentable units and beds'),
+(7, 'units.manage', 'Manage rentable units and beds'),
+(8, 'property_structure.view', 'View buildings and floors'),
+(9, 'property_structure.manage', 'Manage buildings and floors'),
+(10, 'guests.manage', 'Manage guests and tenants'),
+(11, 'reservations.manage', 'Manage reservations and check-in/check-out'),
+(12, 'housekeeping.view', 'View housekeeping tasks'),
+(13, 'housekeeping.manage', 'Create, assign and delete housekeeping tasks'),
+(14, 'housekeeping.update_assigned', 'Update status and notes on assigned housekeeping tasks'),
+(15, 'maintenance.view', 'View maintenance requests'),
+(16, 'maintenance.manage', 'Create, assign and delete maintenance requests'),
+(17, 'maintenance.update_assigned', 'Update status on assigned maintenance requests'),
+(18, 'staff.manage', 'View and manage staff accounts'),
+(19, 'settings.manage', 'Manage property settings'),
+(20, 'finance.view', 'View financial records and reports'),
+(21, 'finance.manage', 'Manage invoices, payments and expenses');
+
 -- --------------------------------------------------------
 
 --
@@ -254,6 +359,13 @@ CREATE TABLE `properties` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `properties`
+--
+
+INSERT INTO `properties` (`property_id`, `property_name`, `property_type`, `description`, `email`, `phone`, `address`, `city`, `province`, `country`, `postal_code`, `timezone`, `currency`, `is_active`, `created_at`, `updated_at`) VALUES
+(1, 'HotelHotel', 'HOTEL', NULL, '1234@123.com', '1234567890', '123, 456, highway', '123', '123', 'Philippines', NULL, 'Asia/Manila', 'PHP', 1, '2026-12-06 10:28:04', '2026-12-06 10:28:04');
 
 -- --------------------------------------------------------
 
@@ -371,6 +483,14 @@ CREATE TABLE `roles` (
   `description` varchar(255) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- Dumping data for table `roles`
+--
+
+INSERT INTO `roles` (`role_id`, `role_name`, `description`) VALUES
+(1, 'ADMIN', 'Full system access'),
+(5, 'MAINTENANCE', 'Handles repairs and maintenance');
+
 -- --------------------------------------------------------
 
 --
@@ -381,6 +501,39 @@ CREATE TABLE `role_permissions` (
   `role_id` bigint(20) UNSIGNED NOT NULL,
   `permission_id` bigint(20) UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `role_permissions`
+--
+
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES
+(1, 1),
+(1, 2),
+(1, 3),
+(1, 4),
+(1, 5),
+(1, 6),
+(1, 7),
+(1, 8),
+(1, 9),
+(1, 10),
+(1, 11),
+(1, 12),
+(1, 13),
+(1, 14),
+(1, 15),
+(1, 16),
+(1, 17),
+(1, 18),
+(1, 19),
+(1, 20),
+(1, 21),
+(5, 1),
+(5, 2),
+(5, 12),
+(5, 14),
+(5, 15),
+(5, 17);
 
 -- --------------------------------------------------------
 
@@ -402,6 +555,13 @@ CREATE TABLE `rooms` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `rooms`
+--
+
+INSERT INTO `rooms` (`room_id`, `property_id`, `building_id`, `floor_id`, `room_type_id`, `room_number`, `room_name`, `description`, `capacity`, `room_status`, `created_at`, `updated_at`) VALUES
+(1, 1, 1, 1, 1, '1A', 'Standard', NULL, 1, 'AVAILABLE', '2026-12-06 11:08:47', '2026-12-06 11:08:47');
 
 -- --------------------------------------------------------
 
@@ -430,6 +590,13 @@ CREATE TABLE `room_types` (
   `rate_duration` enum('HOURLY','DAILY','WEEKLY','MONTHLY','YEARLY') DEFAULT 'DAILY',
   `is_active` tinyint(1) DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `room_types`
+--
+
+INSERT INTO `room_types` (`room_type_id`, `property_id`, `type_name`, `description`, `default_capacity`, `base_rate`, `rate_duration`, `is_active`) VALUES
+(1, 1, 'Standard ', 'Standard single Bed, with kitchen and small bathroom. Able to fit 2 persons', 1, 5000.00, 'MONTHLY', 1);
 
 -- --------------------------------------------------------
 
@@ -466,41 +633,18 @@ CREATE TABLE `users` (
   `email` varchar(150) DEFAULT NULL,
   `password_hash` varchar(255) NOT NULL,
   `phone` varchar(30) DEFAULT NULL,
-  `profile_photo` varchar(255) DEFAULT NULL,
   `account_status` enum('ACTIVE','INACTIVE','SUSPENDED') DEFAULT 'ACTIVE',
   `last_login` datetime DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- --------------------------------------------------------
-
 --
--- Table structure for table `api_tokens`
+-- Dumping data for table `users`
 --
 
-CREATE TABLE `api_tokens` (
-  `token_id` bigint(20) UNSIGNED NOT NULL,
-  `user_id` bigint(20) UNSIGNED NOT NULL,
-  `token_hash` char(64) NOT NULL,
-  `expires_at` datetime NOT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `password_reset_otps` (
-  `reset_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id` bigint(20) UNSIGNED NOT NULL,
-  `otp_hash` varchar(255) NOT NULL,
-  `expires_at` datetime NOT NULL,
-  `attempts` smallint(5) UNSIGNED NOT NULL DEFAULT 0,
-  `requested_at` datetime NOT NULL,
-  `consumed_at` datetime DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  PRIMARY KEY (`reset_id`),
-  UNIQUE KEY `uq_password_reset_user` (`user_id`),
-  KEY `idx_password_reset_expiry` (`expires_at`),
-  CONSTRAINT `password_reset_otps_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO `users` (`user_id`, `property_id`, `role_id`, `first_name`, `last_name`, `username`, `email`, `password_hash`, `phone`, `account_status`, `last_login`, `created_at`, `updated_at`) VALUES
+(1, 1, 1, 'administrator', 'admin', 'administrator', 'admin@admin.com', '$2y$10$yiDS9Ua3bticvPtvAYOZx.Ar0rKzPtLRE0qJPvJsSDVIiIFu5bHtW', '1234567890', 'ACTIVE', '2026-12-14 16:46:07', '2026-12-06 10:28:04', '2026-12-14 08:46:07');
 
 --
 -- Indexes for dumped tables
@@ -512,6 +656,14 @@ CREATE TABLE `password_reset_otps` (
 ALTER TABLE `amenities`
   ADD PRIMARY KEY (`amenity_id`),
   ADD UNIQUE KEY `uq_amenity` (`property_id`,`amenity_name`);
+
+--
+-- Indexes for table `api_tokens`
+--
+ALTER TABLE `api_tokens`
+  ADD PRIMARY KEY (`token_id`),
+  ADD UNIQUE KEY `token_hash` (`token_hash`),
+  ADD KEY `idx_api_tokens_user_id` (`user_id`);
 
 --
 -- Indexes for table `audit_logs`
@@ -546,6 +698,24 @@ ALTER TABLE `charges`
   ADD KEY `idx_charge_reservation` (`reservation_id`);
 
 --
+-- Indexes for table `expenses`
+--
+ALTER TABLE `expenses`
+  ADD PRIMARY KEY (`expense_id`),
+  ADD KEY `idx_expenses_property_date` (`property_id`,`expense_date`),
+  ADD KEY `idx_expenses_category` (`category_id`),
+  ADD KEY `idx_expenses_status` (`property_id`,`expense_status`),
+  ADD KEY `fk_expenses_user` (`created_by`);
+
+--
+-- Indexes for table `expense_categories`
+--
+ALTER TABLE `expense_categories`
+  ADD PRIMARY KEY (`category_id`),
+  ADD UNIQUE KEY `uq_expense_category_name` (`property_id`,`category_name`),
+  ADD KEY `idx_expense_category_active` (`property_id`,`is_active`);
+
+--
 -- Indexes for table `floors`
 --
 ALTER TABLE `floors`
@@ -557,10 +727,10 @@ ALTER TABLE `floors`
 --
 ALTER TABLE `guests`
   ADD PRIMARY KEY (`guest_id`),
-  ADD KEY `idx_guest_property` (`property_id`),
   ADD KEY `idx_guest_name` (`last_name`,`first_name`),
   ADD KEY `idx_guest_email` (`email`),
-  ADD KEY `idx_guest_phone` (`phone`);
+  ADD KEY `idx_guest_phone` (`phone`),
+  ADD KEY `idx_guests_property_id` (`property_id`);
 
 --
 -- Indexes for table `housekeeping_tasks`
@@ -724,14 +894,6 @@ ALTER TABLE `users`
   ADD KEY `idx_user_property` (`property_id`);
 
 --
--- Indexes for table `api_tokens`
---
-ALTER TABLE `api_tokens`
-  ADD PRIMARY KEY (`token_id`),
-  ADD UNIQUE KEY `uq_api_token_hash` (`token_hash`),
-  ADD KEY `idx_api_token_user` (`user_id`);
-
---
 -- AUTO_INCREMENT for dumped tables
 --
 
@@ -740,6 +902,12 @@ ALTER TABLE `api_tokens`
 --
 ALTER TABLE `amenities`
   MODIFY `amenity_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `api_tokens`
+--
+ALTER TABLE `api_tokens`
+  MODIFY `token_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT for table `audit_logs`
@@ -757,7 +925,7 @@ ALTER TABLE `availability_blocks`
 -- AUTO_INCREMENT for table `buildings`
 --
 ALTER TABLE `buildings`
-  MODIFY `building_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `building_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT for table `charges`
@@ -766,10 +934,22 @@ ALTER TABLE `charges`
   MODIFY `charge_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT for table `expenses`
+--
+ALTER TABLE `expenses`
+  MODIFY `expense_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `expense_categories`
+--
+ALTER TABLE `expense_categories`
+  MODIFY `category_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `floors`
 --
 ALTER TABLE `floors`
-  MODIFY `floor_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `floor_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT for table `guests`
@@ -805,13 +985,13 @@ ALTER TABLE `payments`
 -- AUTO_INCREMENT for table `permissions`
 --
 ALTER TABLE `permissions`
-  MODIFY `permission_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `permission_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=23;
 
 --
 -- AUTO_INCREMENT for table `properties`
 --
 ALTER TABLE `properties`
-  MODIFY `property_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `property_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT for table `property_settings`
@@ -847,19 +1027,19 @@ ALTER TABLE `reservation_units`
 -- AUTO_INCREMENT for table `roles`
 --
 ALTER TABLE `roles`
-  MODIFY `role_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `role_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
 
 --
 -- AUTO_INCREMENT for table `rooms`
 --
 ALTER TABLE `rooms`
-  MODIFY `room_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `room_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT for table `room_types`
 --
 ALTER TABLE `room_types`
-  MODIFY `room_type_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `room_type_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT for table `stays`
@@ -871,13 +1051,7 @@ ALTER TABLE `stays`
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `user_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT for table `api_tokens`
---
-ALTER TABLE `api_tokens`
-  MODIFY `token_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `user_id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- Constraints for dumped tables
@@ -888,6 +1062,12 @@ ALTER TABLE `api_tokens`
 --
 ALTER TABLE `amenities`
   ADD CONSTRAINT `amenities_ibfk_1` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `api_tokens`
+--
+ALTER TABLE `api_tokens`
+  ADD CONSTRAINT `fk_api_tokens_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `audit_logs`
@@ -917,10 +1097,30 @@ ALTER TABLE `charges`
   ADD CONSTRAINT `charges_ibfk_2` FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL;
 
 --
+-- Constraints for table `expenses`
+--
+ALTER TABLE `expenses`
+  ADD CONSTRAINT `fk_expenses_category` FOREIGN KEY (`category_id`) REFERENCES `expense_categories` (`category_id`),
+  ADD CONSTRAINT `fk_expenses_property` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_expenses_user` FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL;
+
+--
+-- Constraints for table `expense_categories`
+--
+ALTER TABLE `expense_categories`
+  ADD CONSTRAINT `fk_expense_category_property` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`) ON DELETE CASCADE;
+
+--
 -- Constraints for table `floors`
 --
 ALTER TABLE `floors`
   ADD CONSTRAINT `floors_ibfk_1` FOREIGN KEY (`building_id`) REFERENCES `buildings` (`building_id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `guests`
+--
+ALTER TABLE `guests`
+  ADD CONSTRAINT `fk_guests_property` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`) ON UPDATE CASCADE;
 
 --
 -- Constraints for table `housekeeping_tasks`
@@ -976,12 +1176,6 @@ ALTER TABLE `reservations`
   ADD CONSTRAINT `reservations_ibfk_1` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`),
   ADD CONSTRAINT `reservations_ibfk_2` FOREIGN KEY (`guest_id`) REFERENCES `guests` (`guest_id`),
   ADD CONSTRAINT `reservations_ibfk_3` FOREIGN KEY (`created_by`) REFERENCES `users` (`user_id`) ON DELETE SET NULL;
-
---
--- Constraints for table `guests`
---
-ALTER TABLE `guests`
-  ADD CONSTRAINT `guests_ibfk_1` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `reservation_guests`
@@ -1042,12 +1236,6 @@ ALTER TABLE `stays`
 ALTER TABLE `users`
   ADD CONSTRAINT `users_ibfk_1` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`),
   ADD CONSTRAINT `users_ibfk_2` FOREIGN KEY (`role_id`) REFERENCES `roles` (`role_id`);
-
---
--- Constraints for table `api_tokens`
---
-ALTER TABLE `api_tokens`
-  ADD CONSTRAINT `api_tokens_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

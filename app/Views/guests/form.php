@@ -1,2 +1,48 @@
-<div class="page-heading"><div><span class="eyebrow">PEOPLE</span><h1><?= $guest?'Edit guest':'Add guest / tenant' ?></h1><p class="muted">Save contact and identification details.</p></div><a class="btn secondary" href="<?= url('/guests') ?>">← Back to guests</a></div>
-<div class="panel form-panel"><form method="post" action="<?= url($guest?'/guests/update':'/guests/store') ?>"><?= csrf_field() ?><?php if($guest): ?><input type="hidden" name="guest_id" value="<?= (int)$guest['guest_id'] ?>"><?php endif; ?><div class="form-grid"><label>First name *<input name="first_name" required value="<?= e($guest['first_name']??'') ?>"></label><label>Middle name<input name="middle_name" value="<?= e($guest['middle_name']??'') ?>"></label><label>Last name *<input name="last_name" required value="<?= e($guest['last_name']??'') ?>"></label><label>Email<input type="email" name="email" value="<?= e($guest['email']??'') ?>"></label><label>Phone<input name="phone" value="<?= e($guest['phone']??'') ?>"></label><label>Identification type<input name="identification_type" placeholder="Passport, Driver's license..." value="<?= e($guest['identification_type']??'') ?>"></label><label>Identification number<input name="identification_number" value="<?= e($guest['identification_number']??'') ?>"></label><label class="span-2">Address<textarea name="address" rows="2"><?= e($guest['address']??'') ?></textarea></label><label class="span-2">Notes<textarea name="notes" rows="3"><?= e($guest['notes']??'') ?></textarea></label></div><div class="form-actions"><button class="btn primary">Save guest</button><a class="btn secondary" href="<?= url('/guests') ?>">Cancel</a></div></form></div>
+<section class="page-section">
+  <div class="page-heading">
+    <div>
+      <a class="back-link" href="/guests">← Guests</a>
+      <h1><?= $guest ? 'Edit guest' : 'Add guest' ?></h1>
+      <p>Save contact and identification details for your guest records.</p>
+    </div>
+  </div>
+  <form method="post" action="<?= $guest ? '/guests/update' : '/guests/store' ?>" class="card form-grid">
+    <?= csrf_field() ?>
+    <?php if ($guest): ?><input type="hidden" name="guest_id" value="<?= e($guest['guest_id']) ?>"><?php endif; ?>
+    <label>First name *
+      <input name="first_name" required maxlength="100" value="<?= old('first_name', $guest['first_name'] ?? '') ?>">
+      <?= field_error('first_name', $fieldErrors) ?>
+    </label>
+    <label>Middle name
+      <input name="middle_name" maxlength="100" value="<?= old('middle_name', $guest['middle_name'] ?? '') ?>">
+    </label>
+    <label>Last name *
+      <input name="last_name" required maxlength="100" value="<?= old('last_name', $guest['last_name'] ?? '') ?>">
+      <?= field_error('last_name', $fieldErrors) ?>
+    </label>
+    <label>Email
+      <input type="email" name="email" maxlength="150" value="<?= old('email', $guest['email'] ?? '') ?>">
+      <?= field_error('email', $fieldErrors) ?>
+    </label>
+    <label>Phone
+      <input name="phone" maxlength="30" value="<?= old('phone', $guest['phone'] ?? '') ?>">
+    </label>
+    <label>Identification type
+      <input name="identification_type" maxlength="50" value="<?= old('identification_type', $guest['identification_type'] ?? '') ?>">
+    </label>
+    <label>Identification number
+      <input name="identification_number" maxlength="100" value="<?= old('identification_number', $guest['identification_number'] ?? '') ?>">
+    </label>
+    <label class="form-grid-full">Address
+      <textarea name="address" maxlength="1000"><?= old('address', $guest['address'] ?? '') ?></textarea>
+    </label>
+    <label class="form-grid-full">Notes
+      <textarea name="notes" maxlength="2000"><?= old('notes', $guest['notes'] ?? '') ?></textarea>
+    </label>
+    <div class="form-actions form-grid-full">
+      <button class="btn btn-primary" type="submit"><?= $guest ? 'Save changes' : 'Save guest' ?></button>
+      <a class="btn btn-secondary" href="/guests">Cancel</a>
+    </div>
+  </form>
+</section>
+<?php clear_old(); ?>

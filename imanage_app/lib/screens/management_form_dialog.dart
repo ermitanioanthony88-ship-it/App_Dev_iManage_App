@@ -50,18 +50,21 @@ class ManagementFormDialog extends StatefulWidget {
     required this.apiService,
     required this.section,
     this.record,
+    this.maintenanceRole = false,
     super.key,
   });
 
   final ApiService apiService;
   final String section;
   final Map<String, dynamic>? record;
+  final bool maintenanceRole;
 
   static Future<bool> show(
     BuildContext context, {
     required ApiService apiService,
     required String section,
     Map<String, dynamic>? record,
+    bool maintenanceRole = false,
   }) async {
     return await showDialog<bool>(
           context: context,
@@ -70,6 +73,7 @@ class ManagementFormDialog extends StatefulWidget {
             apiService: apiService,
             section: section,
             record: record,
+            maintenanceRole: maintenanceRole,
           ),
         ) ??
         false;
@@ -191,11 +195,11 @@ class _ManagementFormDialogState extends State<ManagementFormDialog> {
           break;
         case 'housekeeping':
         case 'maintenance':
-          final results = await Future.wait([
-            widget.apiService.getManagementList('rooms'),
-            widget.apiService.getStaff(),
-          ]);
-          _options['room_id'] = results[0]
+          final rooms = await widget.apiService.getManagementList('rooms');
+          final staff = widget.maintenanceRole
+              ? <Map<String, dynamic>>[]
+              : await widget.apiService.getStaff();
+          _options['room_id'] = rooms
               .map(
                 (item) => _Option(
                   '${item['room_id']}',
@@ -205,7 +209,7 @@ class _ManagementFormDialogState extends State<ManagementFormDialog> {
               .toList();
           _options['assigned_to'] = [
             const _Option('', 'Unassigned'),
-            ...results[1].map(
+            ...staff.map(
               (item) => _Option(
                 '${item['user_id']}',
                 '${item['first_name'] ?? ''} ${item['last_name'] ?? ''}'.trim(),
@@ -268,6 +272,34 @@ class _ManagementFormDialogState extends State<ManagementFormDialog> {
   }
 
   List<_Field> _fieldSpecs() {
+    if (widget.maintenanceRole && widget.section == 'housekeeping') {
+      return [
+        const _Field(
+          'task_status',
+          'Task status',
+          options: [
+            _Option('PENDING', 'Pending'),
+            _Option('IN_PROGRESS', 'In progress'),
+            _Option('COMPLETED', 'Completed'),
+          ],
+        ),
+        const _Field('notes', 'Work notes', multiline: true),
+      ];
+    }
+    if (widget.maintenanceRole && widget.section == 'maintenance') {
+      return [
+        const _Field(
+          'maintenance_status',
+          'Request status',
+          options: [
+            _Option('REPORTED', 'Reported'),
+            _Option('IN_PROGRESS', 'In progress'),
+            _Option('ON_HOLD', 'On hold'),
+            _Option('COMPLETED', 'Completed'),
+          ],
+        ),
+      ];
+    }
     const rates = [
       _Option('HOURLY', 'Hourly'),
       _Option('DAILY', 'Daily'),

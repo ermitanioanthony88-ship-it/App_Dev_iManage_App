@@ -1,12 +1,8 @@
 USE hotel_room_manager;
 
 INSERT IGNORE INTO roles (role_name, description) VALUES
-('ADMIN', 'Full system access'),
-('MANAGER', 'Manages property operations'),
-('RECEPTIONIST', 'Handles reservations and guests'),
-('HOUSEKEEPING', 'Handles room cleaning and inspections'),
-('MAINTENANCE', 'Handles repairs and maintenance'),
-('ACCOUNTANT', 'Handles invoices and payments');
+('ADMIN', 'Full property administration access'),
+('MAINTENANCE', 'Assigned housekeeping and maintenance work');
 
 CREATE TABLE IF NOT EXISTS expense_categories (
     category_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

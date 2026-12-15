@@ -40,6 +40,27 @@ $navigationGroups = [
     ],
 ];
 $userName = (string)($user['name'] ?? 'User');
+$currentRole = strtoupper((string)($user['role'] ?? ''));
+if ($currentRole !== 'ADMIN') {
+    $maintenanceLabels = [
+        '/rooms' => 'Room details',
+        '/housekeeping' => 'Assigned housekeeping',
+        '/maintenance' => 'Assigned maintenance',
+    ];
+    $maintenanceItems = [];
+    if ($currentRole === 'MAINTENANCE') {
+        foreach ($navigationGroups as $group) {
+            foreach ($group['items'] as $item) {
+                if (!isset($maintenanceLabels[$item['path']])) {
+                    continue;
+                }
+                $item['label'] = $maintenanceLabels[$item['path']];
+                $maintenanceItems[] = $item;
+            }
+        }
+    }
+    $navigationGroups = [['caption' => 'MY WORK', 'items' => $maintenanceItems]];
+}
 ?>
 <!doctype html>
 <html lang="en" data-user-id="<?= e($user['user_id'] ?? 'guest') ?>">
@@ -86,14 +107,22 @@ $userName = (string)($user['name'] ?? 'User');
   <main class="main" id="mainContent" tabindex="-1">
     <header class="topbar">
       <div><span class="eyebrow">MANAGEMENT WORKSPACE</span><strong><?= e($user['property_name'] ?? '') ?></strong></div>
+      <?php if ($currentRole === 'ADMIN'): ?>
       <a class="user-chip profile-trigger" href="<?= url('/settings#profile') ?>" aria-label="Open profile settings">
+      <?php else: ?>
+      <div class="user-chip">
+      <?php endif; ?>
         <?php if (!empty($user['profile_photo'])): ?>
           <img class="avatar" src="<?= url($user['profile_photo']) ?>" alt="">
         <?php else: ?>
           <span class="avatar" aria-hidden="true"><?= e(strtoupper(substr($userName, 0, 1))) ?></span>
         <?php endif; ?>
         <span><?= e($userName) ?><small><?= e($user['role'] ?? '') ?></small></span>
+      <?php if ($currentRole === 'ADMIN'): ?>
       </a>
+      <?php else: ?>
+      </div>
+      <?php endif; ?>
     </header>
     <section class="content">
       <?php if ($msg = flash('success')): ?><div class="alert success" role="status"><?= e($msg) ?></div><?php endif; ?>

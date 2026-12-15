@@ -25,10 +25,12 @@
         <form method="post" action="<?= url('/login') ?>" class="auth-form">
           <?= csrf_field() ?>
           <label>Username or email
-            <input name="login" required autocomplete="username" autofocus>
+            <input name="login" required autocomplete="username" autofocus value="<?= old('login') ?>">
+            <?= field_error('login', $fieldErrors) ?>
           </label>
           <label>Password
             <span class="password-field"><input type="password" name="password" required autocomplete="current-password" data-password-input><button class="password-toggle" type="button" data-password-toggle aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle><path class="eye-slash" d="m4 4 16 16"></path></svg></button></span>
+            <?= field_error('password', $fieldErrors) ?>
           </label>
           <div class="auth-form-meta"><a href="<?= url('/forgot-password') ?>">Forgot password?</a></div>
           <button class="btn primary full auth-submit" type="submit">Sign in</button>
@@ -38,6 +40,7 @@
       <p class="auth-foot">A calmer way to manage every stay.</p>
     </section>
   </main>
-  <script src="<?= url('assets/app.js?v=20261215-3') ?>"></script>
+  <?php clear_old(); ?>
+  <script src="<?= url('assets/app.js?v=20261215-4') ?>"></script>
 </body>
 </html>
