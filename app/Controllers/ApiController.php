@@ -1171,6 +1171,7 @@ final class ApiController extends Controller
             $unitStmt->execute([$id]);
             $oldUnit = $unitStmt->fetch() ?: [];
             $old = array_merge($old, $oldUnit);
+            $oldUnitId = (int) ($old['unit_id'] ?? 0);
             $data = $this->reservationInputs($this->input(), $old, (int) $user['property_id']);
             $lock = $db->prepare('SELECT u.unit_status,r.room_status FROM rentable_units u JOIN rooms r ON r.room_id=u.room_id WHERE u.unit_id=? AND r.property_id=? FOR UPDATE');
             $lock->execute([$data['unit_id'], $user['property_id']]);
@@ -1196,6 +1197,10 @@ final class ApiController extends Controller
                 $stmt = $db->prepare('INSERT INTO reservation_units(reservation_id,unit_id,assigned_rate,rate_duration,number_of_occupants,subtotal) VALUES(?,?,?,?,?,?)');
                 $stmt->execute([$id, $data['unit_id'], $data['assigned_rate'], $data['rate_duration'], $data['number_of_adults'] + $data['number_of_children'], $data['total_amount']]);
             }
+            if (!(new Reservation())->updateInvoiceTotal($id, $data['total_amount'], (int) $user['user_id'])) {
+                throw new ApiException(409, 'payment_conflict', 'The reservation total cannot be less than payments already recorded.');
+            }
+            (new Reservation())->synchronizeInventoryForUnits([$oldUnitId, $data['unit_id']]);
             $db->commit();
         } catch (\Throwable $e) {
             if ($db->inTransaction()) {
@@ -1212,9 +1217,7 @@ final class ApiController extends Controller
         $id = $this->id($params, 'id');
         $input = $this->input();
         $reason = $this->nullableString($input['cancellation_reason'] ?? null);
-        $stmt = $this->db()->prepare("UPDATE reservations SET reservation_status='CANCELLED',cancellation_reason=? WHERE reservation_id=? AND property_id=? AND reservation_status IN ('PENDING','CONFIRMED')");
-        $stmt->execute([$reason, $id, $user['property_id']]);
-        if ($stmt->rowCount() === 0) {
+        if (!(new Reservation())->cancel($id, (int) $user['property_id'], $reason)) {
             $check = $this->db()->prepare('SELECT reservation_status FROM reservations WHERE reservation_id=? AND property_id=?');
             $check->execute([$id, $user['property_id']]);
             $status = $check->fetchColumn();

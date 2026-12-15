@@ -50,10 +50,12 @@ $router->get('/guests/create', [GuestController::class, 'create']);
 $router->post('/guests/store', [GuestController::class, 'store']);
 $router->get('/guests/edit', [GuestController::class, 'edit']);
 $router->post('/guests/update', [GuestController::class, 'update']);
+$router->post('/guests/delete', [GuestController::class, 'delete']);
 
 $router->get('/reservations', [ReservationController::class, 'index']);
 $router->get('/reservations/create', [ReservationController::class, 'create']);
 $router->post('/reservations/store', [ReservationController::class, 'store']);
+$router->post('/reservations/payment', [ReservationController::class, 'recordPayment']);
 $router->post('/reservations/cancel', [ReservationController::class, 'cancel']);
 $router->post('/stays/check-in', [ReservationController::class, 'checkIn']);
 $router->post('/stays/check-out', [ReservationController::class, 'checkOut']);

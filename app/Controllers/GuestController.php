@@ -23,6 +23,22 @@ class GuestController extends Controller {
         catch(\Throwable $e){error_log('Guest update failed: '.$e->getMessage());flash('error','Could not update the guest. Please check the details and try again.');remember_old();redirect('/guests/edit?id='.$id);}
         redirect('/guests');
     }
+    public function delete(): void {
+        $u=$this->requireAuth();$this->post();
+        $id=(int)($_POST['guest_id']??0);
+        if($id<1) { flash('error','Choose a valid guest to remove.');redirect('/guests'); }
+        try {
+            $removed=(new Guest())->remove($id,(int)$u['property_id']);
+        } catch(\Throwable $e) {
+            error_log('Guest removal failed: '.$e->getMessage());
+            flash('error','Could not remove the guest. Please try again.');
+            redirect('/guests');
+        }
+        if($removed===true) flash('success','Guest removed.');
+        elseif($removed===false) flash('error','This guest has reservation or stay history and cannot be removed.');
+        else flash('error','Guest not found.');
+        redirect('/guests');
+    }
     private function validateGuest(array $data): array {
         $errors=[];
         $firstName=trim((string)($data['first_name']??''));

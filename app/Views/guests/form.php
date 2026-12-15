@@ -1,12 +1,12 @@
 <section class="page-section">
   <div class="page-heading">
     <div>
-      <a class="back-link" href="/guests">← Guests</a>
+      <a class="back-link" href="<?= url('/guests') ?>">← Guests</a>
       <h1><?= $guest ? 'Edit guest' : 'Add guest' ?></h1>
       <p>Save contact and identification details for your guest records.</p>
     </div>
   </div>
-  <form method="post" action="<?= $guest ? '/guests/update' : '/guests/store' ?>" class="card form-grid">
+  <form method="post" action="<?= url($guest ? '/guests/update' : '/guests/store') ?>" class="card form-grid">
     <?= csrf_field() ?>
     <?php if ($guest): ?><input type="hidden" name="guest_id" value="<?= e($guest['guest_id']) ?>"><?php endif; ?>
     <label>First name *
@@ -41,7 +41,7 @@
     </label>
     <div class="form-actions form-grid-full">
       <button class="btn btn-primary" type="submit"><?= $guest ? 'Save changes' : 'Save guest' ?></button>
-      <a class="btn btn-secondary" href="/guests">Cancel</a>
+      <a class="btn btn-secondary" href="<?= url('/guests') ?>">Cancel</a>
     </div>
   </form>
 </section>

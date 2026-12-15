@@ -7,7 +7,7 @@ PHP 8.2 + MariaDB/MySQL + PDO. Designed for the current `database/New_Database.s
 1. Place this project at `C:\xampp\htdocs\App_Dev_iManage_App`.
 2. Create an empty database named `hotel_room_manager` in phpMyAdmin and import `database/New_Database.sql` into it. This is the current schema dump and includes the API, password-reset, and expense tables.
 3. Copy `.env.example` to `.env`, then set DB credentials, `DB_NAME=hotel_room_manager`, and `APP_URL`.
-4. On a fresh import, run `database/migrations/004_user_profile_photo.sql` once to add profile photos.
+4. The current dump includes the `users.profile_photo` column. For an existing database without it, back up the database and run `database/migrations/004_user_profile_photo.sql` once.
 5. Back up the database, then run `database/migrations/004_two_role_permissions.sql` once to consolidate roles and seed permissions for web and API authorization.
 6. Enable `pdo_mysql` in `php.ini`; restart Apache.
 7. Visit `http://localhost/App_Dev_iManage_App/public`.
@@ -27,7 +27,8 @@ PHP 8.2 + MariaDB/MySQL + PDO. Designed for the current `database/New_Database.s
 
 ## Included pages
 Login/register, dashboard, rooms (CRUD), room types, guests (CRUD), reservations (create/list/cancel),
-check-in/check-out, housekeeping tasks, maintenance requests, and property settings.
+manual partial/full reservation payments, check-in/check-out with room and rentable-unit status updates,
+housekeeping tasks, maintenance requests, and property settings.
 
 ## Notes
 - The project uses the exact table/column names in your dump.
@@ -38,5 +39,6 @@ check-in/check-out, housekeeping tasks, maintenance requests, and property setti
 - Password recovery sends a six-digit OTP to an active account email. Codes expire in 10 minutes, allow up to five attempts, and can be requested once per minute. Configure `MAIL_FROM` and PHP's `mail()` transport for delivery; responses do not reveal whether an email belongs to an account.
 - Room availability checks consider pending/confirmed/checked-in reservations and availability blocks.
   Always keep the validation inside a transaction when creating reservations.
+- Reservation payments are recorded manually; completed payment entries update invoices and the dashboard's monthly revenue.
 - This is a working foundation, not a complete production PMS. Before public deployment, configure HTTPS,
   secure backups, mail delivery, rate limiting, and test all role permissions and workflows.

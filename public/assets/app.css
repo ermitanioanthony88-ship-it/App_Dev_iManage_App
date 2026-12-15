@@ -330,6 +330,7 @@ td strong{font-weight:700}
 td details{position:relative}
 td summary{list-style:none;cursor:pointer}
 td summary::-webkit-details-marker{display:none}
+.actions form.payment-entry{display:grid;gap:10px;white-space:normal}
 .check{display:flex;align-items:center;flex-direction:row;gap:8px}
 .check input{width:16px;min-height:16px}
 .auth-form input,.auth-form select,.auth-form textarea{min-height:48px}

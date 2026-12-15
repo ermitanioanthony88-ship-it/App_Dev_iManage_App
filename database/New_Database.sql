@@ -633,6 +633,7 @@ CREATE TABLE `users` (
   `email` varchar(150) DEFAULT NULL,
   `password_hash` varchar(255) NOT NULL,
   `phone` varchar(30) DEFAULT NULL,
+  `profile_photo` varchar(255) DEFAULT NULL,
   `account_status` enum('ACTIVE','INACTIVE','SUSPENDED') DEFAULT 'ACTIVE',
   `last_login` datetime DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),

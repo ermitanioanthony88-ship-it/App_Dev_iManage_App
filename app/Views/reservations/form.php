@@ -64,6 +64,18 @@
         <input type="number" min="0" step=".01" name="total_amount" value="<?= old('total_amount', '0') ?>" required>
         <?= field_error('total_amount', $fieldErrors) ?>
       </label>
+      <label>Payment collected now (optional)
+        <input type="number" min="0" step=".01" name="initial_payment_amount" value="<?= old('initial_payment_amount', '0') ?>">
+        <?= field_error('initial_payment_amount', $fieldErrors) ?>
+      </label>
+      <label>Payment method
+        <select name="initial_payment_method">
+          <?php foreach (\App\Models\Reservation::PAYMENT_METHODS as $method): ?>
+            <option value="<?= e($method) ?>" <?= old('initial_payment_method', 'CASH') === $method ? 'selected' : '' ?>><?= e(str_replace('_', ' ', $method)) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <?= field_error('initial_payment_method', $fieldErrors) ?>
+      </label>
       <label>Booking source
         <select name="booking_source">
           <?php foreach (['WALK_IN', 'PHONE', 'WEBSITE', 'ONLINE_PLATFORM', 'AGENT', 'OTHER'] as $source): ?>
@@ -76,6 +88,7 @@
         <textarea name="special_requests" rows="3"><?= old('special_requests') ?></textarea>
       </label>
     </div>
+    <p class="muted">Payments are recorded manually. Any remaining balance can be paid later from the reservations list.</p>
     <?php if (!$guests): ?><p class="notice">Add a guest first. <a href="<?= url('/guests/create') ?>">Create guest record</a>.</p><?php endif; ?>
     <?php if (!$units): ?><p class="notice">Add rooms and rentable units before booking. Each room needs at least one rentable unit.</p><?php endif; ?>
     <div class="form-actions">

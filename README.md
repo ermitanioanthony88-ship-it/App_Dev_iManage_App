@@ -10,6 +10,7 @@ MAIN FEATUREs:
 6. Room Notes and Records
 7. Dashboards and Reports
 8. Smart Room Alerts
+9. Reservation invoices and manual partial/full payment recording; dashboard revenue reflects completed payments
 
 ## JSON API for mobile clients
 
@@ -80,7 +81,7 @@ When migrating existing accounts, MANAGER, RECEPTIONIST and ACCOUNTANT become AD
 
 ### Database setup
 
-For a fresh development database, create `hotel_room_manager` and import `database/New_Database.sql`. This current dump includes the API-token, password-reset, and expense tables, and contains sample data. Apply `database/migrations/004_user_profile_photo.sql` once after importing. Review or remove its sample records before using real guest data; never import a full dump over an existing production database.
+For a fresh development database, create `hotel_room_manager` and import `database/New_Database.sql`. This current dump includes profile photos, API-token, password-reset, and expense tables, and contains sample data. Review or remove its sample records before using real guest data; never import a full dump over an existing production database. For an existing database whose `users` table does not have `profile_photo`, back it up and apply `database/migrations/004_user_profile_photo.sql` once.
 
 Back up the database, then run `database/migrations/004_two_role_permissions.sql` once. This migration consolidates role assignments and seeds the permissions required by web and API authorization. For an existing database, apply only missing migrations: older schemas may need `001_expense_management.sql`, `002_api_tokens.sql`, `003_property_scoped_guests.sql`, and/or `005_password_reset_otp.sql`. The guest migration remaps reservations when guest records need to be isolated by property; review unlinked guests in multi-property databases before migrating.
 
